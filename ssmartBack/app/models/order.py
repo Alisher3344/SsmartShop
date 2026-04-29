@@ -17,6 +17,10 @@ class Order(Base):
     pickup_point_id: Mapped[int | None] = mapped_column(
         ForeignKey("pickup_points.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Buyurtma qaysi magazindan (mahsulot store_id'si asosida)
+    store_id: Mapped[int | None] = mapped_column(
+        ForeignKey("stores.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     delivery_type: Mapped[str] = mapped_column(String(16), nullable=False, default="pickup")
     delivery_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     payment_method: Mapped[str] = mapped_column(String(16), nullable=False, default="card")

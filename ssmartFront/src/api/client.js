@@ -97,6 +97,14 @@ export const bannersApi = {
   toggleActive: (id) => request(`/banners/${id}/toggle-active`, { method: 'POST' }),
 };
 
+// ===== STORES (Magazinlar) =====
+export const storesApi = {
+  list: (onlyActive = false) => request(`/stores${onlyActive ? '?only_active=true' : ''}`),
+  create: (data) => request('/stores', { method: 'POST', body: data }),
+  update: (id, data) => request(`/stores/${id}`, { method: 'PUT', body: data }),
+  delete: (id) => request(`/stores/${id}`, { method: 'DELETE' }),
+};
+
 // ===== PICKUP POINTS =====
 export const pickupPointsApi = {
   list: (onlyActive = false) => request(`/pickup-points${onlyActive ? '?only_active=true' : ''}`),
@@ -142,6 +150,14 @@ export const salesAdminsApi = {
   create: (data) => request('/sales-admins', { method: 'POST', body: data }),
   update: (id, data) => request(`/sales-admins/${id}`, { method: 'PUT', body: data }),
   delete: (id) => request(`/sales-admins/${id}`, { method: 'DELETE' }),
+};
+
+// ===== STAFF (Magazin adminlari, alohida rol) =====
+export const staffApi = {
+  list: (storeId) => request(`/staff${storeId ? '?store_id=' + storeId : ''}`),
+  create: (data) => request('/staff', { method: 'POST', body: data }),
+  update: (id, data) => request(`/staff/${id}`, { method: 'PUT', body: data }),
+  delete: (id) => request(`/staff/${id}`, { method: 'DELETE' }),
 };
 
 // ===== UPLOAD =====

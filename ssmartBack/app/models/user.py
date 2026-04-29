@@ -26,6 +26,10 @@ class User(Base):
     pickup_point_id: Mapped[int | None] = mapped_column(
         ForeignKey("pickup_points.id", ondelete="SET NULL"), nullable=True
     )
+    # sales_admin uchun - qaysi magazinga biriktirilgan
+    store_id: Mapped[int | None] = mapped_column(
+        ForeignKey("stores.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

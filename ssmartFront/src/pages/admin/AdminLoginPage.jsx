@@ -21,7 +21,7 @@ function AdminLoginInner() {
     const result = await login(form.username, form.password);
     if (result.success) {
       const role = result.user?.role;
-      if (role !== 'admin' && role !== 'superadmin') {
+      if (role !== 'admin' && role !== 'superadmin' && role !== 'staff') {
         logout();
         setError("Bu hisob admin paneliga kirish huquqiga ega emas");
       } else {

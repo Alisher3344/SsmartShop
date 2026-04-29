@@ -24,8 +24,8 @@ const EMPTY_PRODUCT = {
 };
 
 export default function AdminProducts() {
-  const { products, addProduct, updateProduct, deleteProduct, toggleSale, loading, error } = useAdminData();
-  const { isSuperAdmin } = useAuth();
+  const { products, stores, addProduct, updateProduct, deleteProduct, toggleSale, loading, error } = useAdminData();
+  const { user, isSuperAdmin } = useAuth();
 
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
@@ -35,7 +35,18 @@ export default function AdminProducts() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const filtered = products
+  // Staff (magazin admin): faqat o'z magazinining mahsulotlari
+  // Admin (sotuv admin): faqat magazinga bog'lanmagan (default) mahsulotlar
+  // Superadmin: hammasi
+  const myStoreId = user?.storeId ?? user?.store_id;
+  const isStaff = user?.role === 'staff';
+  const baseProducts = isStaff
+    ? products.filter(p => (p.storeId ?? p.store_id) === myStoreId)
+    : isSuperAdmin
+      ? products
+      : products.filter(p => !(p.storeId ?? p.store_id));
+
+  const filtered = baseProducts
     .filter(p => filterCategory === 'all' || p.category === filterCategory)
     .filter(p => !search || p.name.uz.toLowerCase().includes(search.toLowerCase()));
 
@@ -53,6 +64,8 @@ export default function AdminProducts() {
       images: product.images?.length ? product.images : (product.image ? [product.image] : []),
       badges: product.badges || [],
       isPopular: product.isPopular || false,
+      storeId: product.storeId ?? product.store_id ?? null,
+      store_id: product.storeId ?? product.store_id ?? null,
     });
     setShowForm(true);
   };
@@ -83,8 +96,9 @@ export default function AdminProducts() {
       rating: Number(form.rating) || 4.5,
       creditMonths: Number(form.creditMonths) || 12,
       onSale: form.onSale || false,
-      isPopular: !!form.isPopular,
     };
+    // Super va sotuv admin "default" (magazinga bog'lanmagan) mahsulot qo'shadi.
+    // Staff uchun backend avto-belgilaydi (uning store_id'si).
 
     setSubmitting(true);
     try {
@@ -509,30 +523,6 @@ export default function AdminProducts() {
                 </div>
               </div>
 
-              {/* Ommabop toggle (faqat super admin — cheklovsiz qo'shish huquqi) */}
-              {isSuperAdmin && (
-                <div className={`p-4 rounded-lg border ${
-                  form.isPopular ? 'bg-amber-50 border-amber-300' : 'bg-gray-50 border-gray-200'
-                }`}>
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={!!form.isPopular}
-                      onChange={(e) => setForm({ ...form, isPopular: e.target.checked })}
-                      className="mt-1 w-4 h-4 accent-amber-600"
-                    />
-                    <div className="flex-1">
-                      <div className="font-medium text-sm flex items-center gap-2">
-                        ⭐ Ommabop mahsulotlar ro'yxatiga qo'shish
-                      </div>
-                      <div className="text-xs text-gray-600 mt-0.5">
-                        Bosh sahifaning "Ommabop mahsulotlar" bo'limida ko'rinadi.
-                        Avtomatik tartibda reytingi 4 dan yuqori mahsulotlar ham ro'yxatga kiradi.
-                      </div>
-                    </div>
-                  </label>
-                </div>
-              )}
 
               {/* Yorliqlar (badges) — har ikkala admin uchun */}
               <div className="border-t border-gray-100 pt-4">

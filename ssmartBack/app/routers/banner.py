@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import require_admin
+from app.core.deps import require_superadmin
 from app.db.database import get_db
 from app.schemas.banner import BannerCreate, BannerOut, BannerUpdate
 from app.services import banner_service
@@ -19,7 +19,7 @@ async def list_banners(db: AsyncSession = Depends(get_db)):
     response_model=BannerOut,
     response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_superadmin)],
 )
 async def create_banner(data: BannerCreate, db: AsyncSession = Depends(get_db)):
     return await banner_service.create_banner(db, data)
@@ -29,7 +29,7 @@ async def create_banner(data: BannerCreate, db: AsyncSession = Depends(get_db)):
     "/{banner_id}",
     response_model=BannerOut,
     response_model_by_alias=True,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_superadmin)],
 )
 async def update_banner(banner_id: int, data: BannerUpdate, db: AsyncSession = Depends(get_db)):
     banner = await banner_service.get_banner(db, banner_id)
@@ -41,7 +41,7 @@ async def update_banner(banner_id: int, data: BannerUpdate, db: AsyncSession = D
 @router.delete(
     "/{banner_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_superadmin)],
 )
 async def delete_banner(banner_id: int, db: AsyncSession = Depends(get_db)):
     banner = await banner_service.get_banner(db, banner_id)
@@ -54,7 +54,7 @@ async def delete_banner(banner_id: int, db: AsyncSession = Depends(get_db)):
     "/{banner_id}/toggle-active",
     response_model=BannerOut,
     response_model_by_alias=True,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_superadmin)],
 )
 async def toggle_active(banner_id: int, db: AsyncSession = Depends(get_db)):
     banner = await banner_service.get_banner(db, banner_id)

@@ -1,17 +1,61 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import require_admin
 from app.db.database import get_db
+from app.models.user import User
 from app.schemas.product import ProductCreate, ProductOut, ProductUpdate
 from app.services import product_service
 
 router = APIRouter(prefix="/products", tags=["products"])
 
 
+def _ensure_store_access(user: User, store_id: int | None):
+    """Mahsulotga ruxsat tekshiruvi:
+       - superadmin: barchasiga
+       - admin (sotuv admin): faqat magazinga bog'lanmagan (store_id NULL) mahsulotlarga
+       - staff (magazin admin): faqat o'z magazinining mahsulotlariga
+    """
+    if user.role == "superadmin":
+        return
+    if user.role == "admin":
+        if store_id is not None:
+            raise HTTPException(
+                status_code=403,
+                detail="Bu mahsulot magazin adminiga tegishli",
+            )
+        return
+    # staff
+    if user.store_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Sizga magazin biriktirilmagan, super admin bilan bog'laning",
+        )
+    if store_id != user.store_id:
+        raise HTTPException(status_code=403, detail="Bu mahsulot boshqa magazinga tegishli")
+
+
 @router.get("", response_model=list[ProductOut], response_model_by_alias=True)
-async def list_products(db: AsyncSession = Depends(get_db)):
-    return await product_service.list_products(db)
+async def list_products(
+    store_id: int | None = Query(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Public: barcha mahsulotlar yoki store_id bo'yicha."""
+    return await product_service.list_products(db, store_id=store_id)
+
+
+@router.get("/my", response_model=list[ProductOut], response_model_by_alias=True)
+async def my_products(
+    user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admin/sotuv admin uchun: faqat o'z magazinining mahsulotlari.
+    Super admin bo'lsa — barchasi."""
+    if user.role == "superadmin":
+        return await product_service.list_products(db)
+    if user.store_id is None:
+        return []
+    return await product_service.list_products(db, store_id=user.store_id)
 
 
 @router.get("/{product_id}", response_model=ProductOut, response_model_by_alias=True)
@@ -27,9 +71,20 @@ async def get_product(product_id: int, db: AsyncSession = Depends(get_db)):
     response_model=ProductOut,
     response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_admin)],
 )
-async def create_product(data: ProductCreate, db: AsyncSession = Depends(get_db)):
+async def create_product(
+    data: ProductCreate,
+    user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    # Staff: store_id avto-belgilanadi. Admin/superadmin — formada tanlaydi.
+    if user.role == "staff":
+        if user.store_id is None:
+            raise HTTPException(
+                status_code=403,
+                detail="Sizga magazin biriktirilmagan, super admin bilan bog'laning",
+            )
+        data.store_id = user.store_id
     return await product_service.create_product(db, data)
 
 
@@ -37,24 +92,36 @@ async def create_product(data: ProductCreate, db: AsyncSession = Depends(get_db)
     "/{product_id}",
     response_model=ProductOut,
     response_model_by_alias=True,
-    dependencies=[Depends(require_admin)],
 )
-async def update_product(product_id: int, data: ProductUpdate, db: AsyncSession = Depends(get_db)):
+async def update_product(
+    product_id: int,
+    data: ProductUpdate,
+    user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
     product = await product_service.get_product(db, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
+    _ensure_store_access(user, product.store_id)
+    # Staff store_id ni o'zgartira olmaydi
+    if user.role == "staff":
+        data.store_id = None  # update'da skip qilinadi (None bo'lsa)
     return await product_service.update_product(db, product, data)
 
 
 @router.delete(
     "/{product_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_admin)],
 )
-async def delete_product(product_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_product(
+    product_id: int,
+    user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
     product = await product_service.get_product(db, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
+    _ensure_store_access(user, product.store_id)
     await product_service.delete_product(db, product)
 
 
@@ -62,10 +129,14 @@ async def delete_product(product_id: int, db: AsyncSession = Depends(get_db)):
     "/{product_id}/toggle-sale",
     response_model=ProductOut,
     response_model_by_alias=True,
-    dependencies=[Depends(require_admin)],
 )
-async def toggle_sale(product_id: int, db: AsyncSession = Depends(get_db)):
+async def toggle_sale(
+    product_id: int,
+    user: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
     product = await product_service.get_product(db, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
+    _ensure_store_access(user, product.store_id)
     return await product_service.toggle_sale(db, product)

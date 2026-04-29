@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { bannersApi, pickupPointsApi, productsApi, resolveImage } from '../api/client';
+import { bannersApi, pickupPointsApi, productsApi, resolveImage, storesApi } from '../api/client';
 
 const AdminDataContext = createContext();
 
@@ -24,6 +24,7 @@ export const AdminDataProvider = ({ children }) => {
   const [products, setProducts] = useState([]);
   const [banners, setBanners] = useState([]);
   const [pickupPoints, setPickupPoints] = useState([]);
+  const [stores, setStores] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -31,20 +32,38 @@ export const AdminDataProvider = ({ children }) => {
     setLoading(true);
     setError(null);
     try {
-      const [prods, bans, points] = await Promise.all([
+      const [prods, bans, points, sts] = await Promise.all([
         productsApi.list(),
         bannersApi.list(),
         pickupPointsApi.list(),
+        storesApi.list().catch(() => []),
       ]);
       setProducts(prods.map(normalizeProduct));
       setBanners(bans.map(normalizeBanner));
       setPickupPoints(points);
+      setStores(sts);
     } catch (e) {
       setError(e.message || 'Backend bilan bog\'lanib bo\'lmadi');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  // ===== STORES =====
+  const addStore = async (data) => {
+    const created = await storesApi.create(data);
+    setStores(prev => [...prev, created]);
+    return created;
+  };
+  const updateStore = async (id, data) => {
+    const updated = await storesApi.update(id, data);
+    setStores(prev => prev.map(s => (s.id === id ? updated : s)));
+    return updated;
+  };
+  const deleteStore = async (id) => {
+    await storesApi.delete(id);
+    setStores(prev => prev.filter(s => s.id !== id));
+  };
 
   useEffect(() => {
     refresh();
@@ -124,8 +143,10 @@ export const AdminDataProvider = ({ children }) => {
     products,
     banners,
     pickupPoints,
+    stores,
     activeBanners: banners.filter(b => b.active),
     activePickupPoints: pickupPoints.filter(p => p.active),
+    activeStores: stores.filter(s => s.active),
     saleProducts: products.filter(p => p.onSale),
     popularProducts: products.filter(p => p.isPopular),
     loading,
@@ -143,7 +164,10 @@ export const AdminDataProvider = ({ children }) => {
     addPickupPoint,
     updatePickupPoint,
     deletePickupPoint,
-  }), [products, banners, pickupPoints, loading, error, refresh]);
+    addStore,
+    updateStore,
+    deleteStore,
+  }), [products, banners, pickupPoints, stores, loading, error, refresh]);
 
   return <AdminDataContext.Provider value={value}>{children}</AdminDataContext.Provider>;
 };

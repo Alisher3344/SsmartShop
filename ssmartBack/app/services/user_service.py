@@ -151,6 +151,7 @@ async def create_sales_admin(
     password: str,
     full_name: str,
     phone: str | None = None,
+    store_id: int | None = None,
 ) -> User:
     user = User(
         username=username,
@@ -159,6 +160,7 @@ async def create_sales_admin(
         hashed_password=hash_password(password),
         role="admin",
         is_active=True,
+        store_id=store_id,
     )
     db.add(user)
     await db.commit()
@@ -175,6 +177,7 @@ async def update_sales_admin(
     full_name: str | None = None,
     phone: str | None = None,
     is_active: bool | None = None,
+    store_id: int | None = None,
 ) -> User:
     if username is not None:
         user.username = username
@@ -186,12 +189,88 @@ async def update_sales_admin(
         user.phone = phone
     if is_active is not None:
         user.is_active = is_active
+    if store_id is not None:
+        user.store_id = store_id
     await db.commit()
     await db.refresh(user)
     return user
 
 
 async def delete_sales_admin(db: AsyncSession, user: User) -> None:
+    await db.delete(user)
+    await db.commit()
+
+
+# ===== Staff (Magazin admini) — alohida rol =====
+
+async def list_staff_admins(db: AsyncSession, store_id: int | None = None) -> list[User]:
+    q = select(User).where(User.role == "staff").order_by(User.id.asc())
+    if store_id is not None:
+        q = q.where(User.store_id == store_id)
+    result = await db.execute(q)
+    return list(result.scalars().all())
+
+
+async def get_staff_admin_by_id(db: AsyncSession, user_id: int) -> User | None:
+    result = await db.execute(
+        select(User).where(User.id == user_id, User.role == "staff")
+    )
+    return result.scalar_one_or_none()
+
+
+async def create_staff_admin(
+    db: AsyncSession,
+    *,
+    username: str,
+    password: str,
+    full_name: str,
+    store_id: int,
+    phone: str | None = None,
+) -> User:
+    user = User(
+        username=username,
+        full_name=full_name,
+        phone=phone,
+        hashed_password=hash_password(password),
+        role="staff",
+        is_active=True,
+        store_id=store_id,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+async def update_staff_admin(
+    db: AsyncSession,
+    user: User,
+    *,
+    username: str | None = None,
+    password: str | None = None,
+    full_name: str | None = None,
+    phone: str | None = None,
+    is_active: bool | None = None,
+    store_id: int | None = None,
+) -> User:
+    if username is not None:
+        user.username = username
+    if password:
+        user.hashed_password = hash_password(password)
+    if full_name is not None:
+        user.full_name = full_name
+    if phone is not None:
+        user.phone = phone
+    if is_active is not None:
+        user.is_active = is_active
+    if store_id is not None:
+        user.store_id = store_id
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+async def delete_staff_admin(db: AsyncSession, user: User) -> None:
     await db.delete(user)
     await db.commit()
 

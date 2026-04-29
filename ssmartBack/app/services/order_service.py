@@ -33,6 +33,7 @@ async def create_order(db: AsyncSession, user: User, data: OrderCreate) -> Order
 
     items_snapshot = []
     total = 0
+    store_id_from_items: int | None = None
     for it in data.items:
         product = products.get(it.product_id)
         if not product:
@@ -47,8 +48,12 @@ async def create_order(db: AsyncSession, user: User, data: OrderCreate) -> Order
             "qty": it.qty,
             "price": product.price,
             "image": product.image or "",
+            "store_id": product.store_id,
         })
         total += product.price * it.qty
+        # Birinchi mahsulot store_id'sini orderga yozamiz (asosiy magazin)
+        if store_id_from_items is None and product.store_id is not None:
+            store_id_from_items = product.store_id
 
     if data.delivery_type == "pickup" and not data.pickup_point_id:
         raise ValueError("Pickup tanlanganda punkt majburiy")
@@ -64,6 +69,7 @@ async def create_order(db: AsyncSession, user: User, data: OrderCreate) -> Order
     order = Order(
         user_id=user.id,
         pickup_point_id=data.pickup_point_id if data.delivery_type == "pickup" else None,
+        store_id=store_id_from_items,
         delivery_type=data.delivery_type,
         delivery_address=data.delivery_address if data.delivery_type == "courier" else None,
         payment_method=data.payment_method,
@@ -108,6 +114,8 @@ async def list_orders_for_admin(
     db: AsyncSession,
     pickup_point_id: int | None = None,
     status: str | None = None,
+    store_id: int | None = None,
+    only_no_store: bool = False,
 ) -> list[Order]:
     await cleanup_expired_cancelled(db)
     q = select(Order)
@@ -115,6 +123,10 @@ async def list_orders_for_admin(
         q = q.where(Order.pickup_point_id == pickup_point_id)
     if status:
         q = q.where(Order.status == status)
+    if store_id is not None:
+        q = q.where(Order.store_id == store_id)
+    if only_no_store:
+        q = q.where(Order.store_id.is_(None))
     q = q.order_by(Order.created_at.desc())
     res = await db.execute(q)
     return list(res.scalars().all())

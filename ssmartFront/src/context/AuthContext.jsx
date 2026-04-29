@@ -46,7 +46,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const isSuperAdmin = user?.role === 'superadmin';
-  const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
+  const isStaff = user?.role === 'staff';
+  // isAdmin — admin paneliga kira oladigan har qanday rol
+  const isAdmin = user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'staff';
 
   return (
     <AuthContext.Provider value={{
@@ -55,6 +57,7 @@ export const AuthProvider = ({ children }) => {
       logout,
       isAdmin,
       isSuperAdmin,
+      isStaff,
       loading,
     }}>
       {children}

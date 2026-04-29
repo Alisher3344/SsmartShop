@@ -1,5 +1,5 @@
 import { Outlet, NavLink, useNavigate, Navigate } from 'react-router-dom';
-import { Package, Image as ImageIcon, LogOut, Tag, BarChart3, Home, Menu, X, MapPin, UserCog, ClipboardList, Sun, Moon, AlertTriangle, Star } from 'lucide-react';
+import { Package, Image as ImageIcon, LogOut, Tag, BarChart3, Home, Menu, X, MapPin, UserCog, ClipboardList, Sun, Moon, AlertTriangle, Star, Store as StoreIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { AdminThemeProvider, useAdminTheme } from '../../context/AdminThemeContext';
@@ -25,26 +25,24 @@ function AdminLayoutInner() {
     navigate('/dashboard/login');
   };
 
+  const role = user.role;
   const navItems = [
     // Faqat superadmin
-    { to: '/dashboard', label: 'Dashboard', icon: BarChart3, end: true, superOnly: true },
-    // Sotuv adminlari va super
-    { to: '/dashboard/products', label: 'Mahsulotlar', icon: Package, salesOnly: true },
-    { to: '/dashboard/low-stock', label: 'Kam qolgan', icon: AlertTriangle, salesOnly: true },
-    { to: '/dashboard/banners', label: 'Reklama bannerlar', icon: ImageIcon, salesOnly: true },
-    { to: '/dashboard/orders', label: 'Buyurtmalar', icon: ClipboardList, salesOnly: true },
+    { to: '/dashboard', label: 'Dashboard', icon: BarChart3, end: true, roles: ['superadmin'] },
+    // Mahsulotlar — sotuv admin (admin) va staff (magazin admin)
+    { to: '/dashboard/products', label: 'Mahsulotlar', icon: Package, roles: ['admin', 'staff'] },
+    { to: '/dashboard/low-stock', label: 'Kam qolgan', icon: AlertTriangle, roles: ['admin', 'staff'] },
+    { to: '/dashboard/banners', label: 'Reklama bannerlar', icon: ImageIcon, roles: ['superadmin'] },
+    { to: '/dashboard/orders', label: 'Buyurtmalar', icon: ClipboardList, roles: ['admin', 'staff'] },
     // Faqat superadmin
-    { to: '/dashboard/sales', label: 'Aksiyalar', icon: Tag, superOnly: true },
-    { to: '/dashboard/popular', label: 'Ommabop', icon: Star, superOnly: true },
-    { to: '/dashboard/pickup-points', label: 'Topshirish punktlari', icon: MapPin, superOnly: true },
-    { to: '/dashboard/sales-admins', label: 'Sotuv Adminlari', icon: UserCog, superOnly: true },
+    { to: '/dashboard/sales', label: 'Aksiyalar', icon: Tag, roles: ['superadmin'] },
+    { to: '/dashboard/popular', label: 'Ommabop', icon: Star, roles: ['superadmin'] },
+    { to: '/dashboard/stores', label: 'Magazinlar', icon: StoreIcon, roles: ['superadmin'] },
+    { to: '/dashboard/pickup-points', label: 'Topshirish punktlari', icon: MapPin, roles: ['superadmin'] },
+    { to: '/dashboard/sales-admins', label: 'Sotuv Adminlari', icon: UserCog, roles: ['superadmin'] },
   ];
 
-  // Super admin: faqat superOnly bo'limlarini ko'radi (Mahsulotlar/Kam qolgan/Reklama/Buyurtmalar olib tashlandi)
-  // Sotuv admin: faqat salesOnly bo'limlarini ko'radi
-  const visibleNav = navItems.filter(item =>
-    isSuperAdmin ? item.superOnly : item.salesOnly
-  );
+  const visibleNav = navItems.filter(item => item.roles.includes(role));
 
   const linkClass = ({ isActive }) =>
     `group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${

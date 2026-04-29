@@ -44,6 +44,7 @@ class OrderOut(BaseModel):
     id: int
     user_id: int
     pickup_point_id: int | None
+    store_id: int | None = None
     delivery_type: str
     delivery_address: str | None
     payment_method: str

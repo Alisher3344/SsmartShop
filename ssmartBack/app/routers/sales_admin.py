@@ -29,6 +29,7 @@ async def create_admin(data: SalesAdminCreate, db: AsyncSession = Depends(get_db
         password=data.password,
         full_name=data.full_name,
         phone=data.phone,
+        store_id=data.store_id,
     )
 
 
@@ -54,6 +55,7 @@ async def update_admin(
         full_name=data.full_name,
         phone=data.phone,
         is_active=data.is_active,
+        store_id=data.store_id,
     )
 
 

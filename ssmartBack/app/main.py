@@ -20,6 +20,8 @@ from app.routers import pickup_point as pickup_point_router
 from app.routers import product as product_router
 from app.routers import review as review_router
 from app.routers import sales_admin as sales_admin_router
+from app.routers import staff_admin as staff_admin_router
+from app.routers import store as store_router
 from app.routers import upload as upload_router
 from app.routers import user as user_router
 from app.services import pickup_point_service, user_service
@@ -31,6 +33,7 @@ from app.models import order as _order_model  # noqa: F401
 from app.models import pickup_point as _pickup_point_model  # noqa: F401
 from app.models import product as _product_model  # noqa: F401
 from app.models import review as _review_model  # noqa: F401
+from app.models import store as _store_model  # noqa: F401
 from app.models import user as _user_model  # noqa: F401
 
 UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
@@ -91,6 +94,10 @@ USER_TABLE_MIGRATIONS = [
     # Products jadvali: ko'p rasm
     "ALTER TABLE products ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb",
     "ALTER TABLE products ADD COLUMN IF NOT EXISTS is_popular BOOLEAN NOT NULL DEFAULT FALSE",
+    # Magazinlar (Store)
+    "ALTER TABLE products ADD COLUMN IF NOT EXISTS store_id INTEGER REFERENCES stores(id) ON DELETE SET NULL",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS store_id INTEGER REFERENCES stores(id) ON DELETE SET NULL",
+    "ALTER TABLE orders ADD COLUMN IF NOT EXISTS store_id INTEGER REFERENCES stores(id) ON DELETE SET NULL",
 ]
 
 
@@ -174,4 +181,6 @@ app.include_router(pickup_point_router.router, prefix="/api")
 app.include_router(sales_admin_router.router, prefix="/api")
 app.include_router(order_router.router, prefix="/api")
 app.include_router(review_router.router, prefix="/api")
+app.include_router(store_router.router, prefix="/api")
+app.include_router(staff_admin_router.router, prefix="/api")
 app.include_router(upload_router.router, prefix="/api")

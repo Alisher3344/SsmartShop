@@ -24,6 +24,7 @@ import AdminSalesAdmins from './pages/admin/AdminSalesAdmins';
 import AdminOrders from './pages/admin/AdminOrders';
 import AdminLowStock from './pages/admin/AdminLowStock';
 import AdminPopular from './pages/admin/AdminPopular';
+import AdminStores from './pages/admin/AdminStores';
 
 // Sayt qatlami (header + footer bilan)
 function PublicLayout({ children }) {
@@ -56,6 +57,7 @@ function App() {
                 <Route path="orders" element={<AdminOrders />} />
                 <Route path="low-stock" element={<AdminLowStock />} />
                 <Route path="popular" element={<AdminPopular />} />
+                <Route path="stores" element={<AdminStores />} />
               </Route>
 
               {/* Sayt routes — header/footer bilan */}

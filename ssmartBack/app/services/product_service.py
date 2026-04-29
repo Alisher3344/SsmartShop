@@ -34,8 +34,11 @@ def _to_dict(payload) -> dict:
     return payload.model_dump(exclude_unset=True, by_alias=False)
 
 
-async def list_products(db: AsyncSession) -> list[Product]:
-    result = await db.execute(select(Product).order_by(Product.id.desc()))
+async def list_products(db: AsyncSession, store_id: int | None = None) -> list[Product]:
+    q = select(Product).order_by(Product.id.desc())
+    if store_id is not None:
+        q = q.where(Product.store_id == store_id)
+    result = await db.execute(q)
     items = list(result.scalars().all())
     stats = await get_review_stats(db, [p.id for p in items])
     return [attach_stats(p, stats) for p in items]

@@ -7,8 +7,8 @@ export default function AdminDashboard() {
   const { user, isSuperAdmin } = useAuth();
   const { products, banners, saleProducts, activeBanners } = useAdminData();
 
-  // Sotuv admini Dashboard ko'rmaydi — to'g'ridan-to'g'ri Buyurtmalarga
-  if (!isSuperAdmin) return <Navigate to="/dashboard/orders" replace />;
+  // Faqat super admin Dashboard ko'radi — qolganlar (admin/staff) Mahsulotlarga
+  if (!isSuperAdmin) return <Navigate to="/dashboard/products" replace />;
 
   const lowStock = products.filter(p => p.stock < 5);
   const totalValue = products.reduce((sum, p) => sum + p.price * p.stock, 0);
