@@ -29,9 +29,9 @@ export const AuthProvider = ({ children }) => {
       .finally(() => setLoading(false))
   }, [])
 
-  const login = async (email, password) => {
+  const login = async (username, password) => {
     try {
-      const res = await authApi.login(email, password)
+      const res = await authApi.login(username, password)
       if (res.user.role !== 'pickup_admin') {
         return { success: false, error: "Bu hisob punkt admini emas" }
       }

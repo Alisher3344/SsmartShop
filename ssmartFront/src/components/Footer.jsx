@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Clock, Send } from 'lucide-react';
+import MIcon from './MIcon';
 
 export default function Footer() {
   const { t } = useTranslation();
@@ -39,17 +39,17 @@ export default function Footer() {
             <h3 className="text-white font-semibold mb-4">{t('footer.contacts')}</h3>
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-primary-500 flex-shrink-0 mt-0.5" />
+                <MIcon name="location_on" size={18} className="text-primary-500 flex-shrink-0 mt-0.5" />
                 <span>{t('footer.addressValue')}</span>
               </li>
               <li className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-primary-500 flex-shrink-0" />
+                <MIcon name="call" size={18} className="text-primary-500 flex-shrink-0" />
                 <a href="tel:+998987770727" className="hover:text-white transition-colors">
                   +998 98 777 07 27
                 </a>
               </li>
               <li className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-primary-500 flex-shrink-0" />
+                <MIcon name="timer" size={18} className="text-primary-500 flex-shrink-0" />
                 <span>{t('footer.workHoursValue')}</span>
               </li>
             </ul>
@@ -66,7 +66,7 @@ export default function Footer() {
                 className="w-10 h-10 bg-gray-800 hover:bg-primary-600 rounded-lg flex items-center justify-center transition-colors"
                 aria-label="Telegram"
               >
-                <Send className="w-5 h-5" />
+                <MIcon name="send" size={20} />
               </a>
               <a
                 href="https://instagram.com/ssmart_uz"

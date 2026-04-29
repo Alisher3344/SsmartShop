@@ -25,11 +25,13 @@ class ProductCreate(BaseModel):
     category: str
     subcategory: str | None = None
     image: str = ""
+    images: list[str] = []
     stock: int = Field(default=0, ge=0)
     rating: float = Field(default=4.5, ge=0, le=5)
     credit_months: int = Field(default=12, ge=0, le=60)
     badges: list[str] = []
     on_sale: bool = False
+    is_popular: bool = False
 
     model_config = _config()
 
@@ -42,11 +44,13 @@ class ProductUpdate(BaseModel):
     category: str | None = None
     subcategory: str | None = None
     image: str | None = None
+    images: list[str] | None = None
     stock: int | None = Field(default=None, ge=0)
     rating: float | None = None
     credit_months: int | None = None
     badges: list[str] | None = None
     on_sale: bool | None = None
+    is_popular: bool | None = None
 
     model_config = _config()
 
@@ -60,11 +64,16 @@ class ProductOut(BaseModel):
     category: str
     subcategory: str | None
     image: str
+    images: list[str] = []
     stock: int
     rating: float
     credit_months: int
     badges: list[str]
     on_sale: bool
+    is_popular: bool = False
     created_at: datetime
+    # Sharhlardan dinamik hisoblangan
+    reviews_count: int = 0
+    avg_rating: float = 0.0
 
     model_config = _config()

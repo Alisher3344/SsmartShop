@@ -13,12 +13,15 @@ Asosiy ish jarayoni:
 import asyncio
 import json
 import logging
+from pathlib import Path
 
 import httpx
 
 from app.core.config import settings
 from app.db.database import AsyncSessionLocal
 from app.services import auth_session_service
+
+UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
 
 logger = logging.getLogger("telegram_bot")
 
@@ -46,6 +49,44 @@ class TelegramBot:
 
     async def send_message(self, chat_id: int, text: str, **extra) -> None:
         await self._api("sendMessage", chat_id=chat_id, text=text, parse_mode="HTML", **extra)
+
+    async def send_photo_file(self, chat_id: int, file_path: Path, caption: str | None = None) -> None:
+        """Lokal faylni multipart bilan yuboramiz."""
+        url = API_BASE.format(token=self.token, method="sendPhoto")
+        assert self._client is not None
+        with file_path.open("rb") as f:
+            files = {"photo": (file_path.name, f.read())}
+        data = {"chat_id": str(chat_id)}
+        if caption:
+            data["caption"] = caption
+            data["parse_mode"] = "HTML"
+        resp = await self._client.post(url, data=data, files=files, timeout=HTTP_TIMEOUT + 10)
+        result = resp.json()
+        if not result.get("ok"):
+            logger.warning("sendPhoto xatosi: %s", result.get("description"))
+
+    async def send_media_group_files(
+        self, chat_id: int, file_paths: list[Path], caption: str | None = None
+    ) -> None:
+        """2-10 ta rasmni bitta media-group sifatida yuboramiz. Caption faqat birinchi rasmga."""
+        url = API_BASE.format(token=self.token, method="sendMediaGroup")
+        assert self._client is not None
+        media = []
+        files = {}
+        for i, fp in enumerate(file_paths[:10]):
+            attach_name = f"photo{i}"
+            item = {"type": "photo", "media": f"attach://{attach_name}"}
+            if i == 0 and caption:
+                item["caption"] = caption
+                item["parse_mode"] = "HTML"
+            media.append(item)
+            with fp.open("rb") as f:
+                files[attach_name] = (fp.name, f.read())
+        data = {"chat_id": str(chat_id), "media": json.dumps(media)}
+        resp = await self._client.post(url, data=data, files=files, timeout=HTTP_TIMEOUT + 15)
+        result = resp.json()
+        if not result.get("ok"):
+            logger.warning("sendMediaGroup xatosi: %s", result.get("description"))
 
     async def request_phone(self, chat_id: int) -> None:
         keyboard = {
@@ -213,6 +254,73 @@ async def start_bot() -> None:
 async def stop_bot() -> None:
     if _bot:
         await _bot.stop()
+
+
+async def notify_user(chat_id: int, text: str) -> bool:
+    """Bot orqali foydalanuvchiga xabar yuboramiz (tashqi nuqta - order modulidan)."""
+    if not _bot or not chat_id:
+        return False
+    try:
+        await _bot.send_message(chat_id, text)
+        return True
+    except Exception as e:
+        logger.warning("notify_user xatosi: %s", e)
+        return False
+
+
+def _resolve_local_image(image_url: str | None) -> Path | None:
+    """`/uploads/file.jpg` -> mahalliy fayl yo'li. Tashqi URL bo'lsa None."""
+    if not image_url:
+        return None
+    if image_url.startswith("/uploads/"):
+        fname = image_url.split("/uploads/", 1)[1]
+        path = UPLOAD_DIR / fname
+        if path.exists() and path.is_file():
+            return path
+    return None
+
+
+async def notify_user_with_photos(
+    chat_id: int, image_urls: list[str], caption: str
+) -> bool:
+    """Foydalanuvchiga rasmlar bilan xabar yuboramiz.
+    Rasmlar mahalliy `/uploads/` papkadan o'qiladi. Tashqi URL'lar tashlab yuboriladi.
+    Agar rasm topilmasa, oddiy text xabar yuboriladi."""
+    if not _bot or not chat_id:
+        return False
+    try:
+        local_paths: list[Path] = []
+        for url in image_urls:
+            p = _resolve_local_image(url)
+            if p:
+                local_paths.append(p)
+
+        if not local_paths:
+            await _bot.send_message(chat_id, caption)
+            return True
+
+        # Telegram caption limiti — 1024 belgi (sendPhoto/sendMediaGroup uchun).
+        # Uzunroq bo'lsa: avval rasmlar caption'siz, keyin alohida text.
+        if len(caption) > 1000:
+            if len(local_paths) == 1:
+                await _bot.send_photo_file(chat_id, local_paths[0])
+            else:
+                await _bot.send_media_group_files(chat_id, local_paths)
+            await _bot.send_message(chat_id, caption)
+        else:
+            if len(local_paths) == 1:
+                await _bot.send_photo_file(chat_id, local_paths[0], caption)
+            else:
+                await _bot.send_media_group_files(chat_id, local_paths, caption)
+        return True
+    except Exception as e:
+        logger.warning("notify_user_with_photos xatosi: %s", e)
+        # Fallback — oddiy text
+        try:
+            await _bot.send_message(chat_id, caption)
+        except Exception:
+            pass
+        return False
 
 
 def get_bot_link(start_payload: str) -> str:

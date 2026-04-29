@@ -1,8 +1,33 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.product import Product
+from app.models.review import Review
 from app.schemas.product import ProductCreate, ProductUpdate
+
+
+async def get_review_stats(db: AsyncSession, product_ids: list[int]) -> dict[int, tuple[int, float]]:
+    """{product_id: (count, avg_rating)} — sharhlardan dinamik hisoblangan."""
+    if not product_ids:
+        return {}
+    res = await db.execute(
+        select(
+            Review.product_id,
+            func.count(Review.id),
+            func.avg(Review.rating),
+        )
+        .where(Review.product_id.in_(product_ids))
+        .group_by(Review.product_id)
+    )
+    return {pid: (int(cnt), float(avg or 0)) for pid, cnt, avg in res.all()}
+
+
+def attach_stats(product: Product, stats: dict[int, tuple[int, float]]) -> Product:
+    """ProductOut serializatsiyasi uchun reviewsCount/avgRating qo'shamiz."""
+    cnt, avg = stats.get(product.id, (0, 0.0))
+    product.reviews_count = cnt
+    product.avg_rating = round(avg, 1) if cnt else 0.0
+    return product
 
 
 def _to_dict(payload) -> dict:
@@ -11,12 +36,18 @@ def _to_dict(payload) -> dict:
 
 async def list_products(db: AsyncSession) -> list[Product]:
     result = await db.execute(select(Product).order_by(Product.id.desc()))
-    return list(result.scalars().all())
+    items = list(result.scalars().all())
+    stats = await get_review_stats(db, [p.id for p in items])
+    return [attach_stats(p, stats) for p in items]
 
 
 async def get_product(db: AsyncSession, product_id: int) -> Product | None:
     result = await db.execute(select(Product).where(Product.id == product_id))
-    return result.scalar_one_or_none()
+    product = result.scalar_one_or_none()
+    if product:
+        stats = await get_review_stats(db, [product.id])
+        attach_stats(product, stats)
+    return product
 
 
 async def create_product(db: AsyncSession, data: ProductCreate) -> Product:

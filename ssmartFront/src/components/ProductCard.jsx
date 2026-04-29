@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Heart, ShoppingCart, Check } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { useAuthGate } from '../context/AuthGateContext';
 import { formatPrice, calculateMonthly } from '../data/products';
 import { getBadgeById } from '../data/badges';
+import MIcon from './MIcon';
 
 export default function ProductCard({ product }) {
   const { t, i18n } = useTranslation();
@@ -71,8 +71,11 @@ export default function ProductCard({ product }) {
           className="absolute top-2 right-2 w-9 h-9 bg-white/90 backdrop-blur rounded-full flex items-center justify-center hover:bg-white transition-colors shadow-sm z-10"
           aria-label="Favorite"
         >
-          <Heart
-            className={`w-4 h-4 ${fav ? 'fill-red-500 text-red-500' : 'text-gray-600'}`}
+          <MIcon
+            name="favorite"
+            size={18}
+            fill={fav}
+            className={fav ? 'text-red-500' : 'text-gray-600'}
           />
         </button>
       </div>
@@ -80,11 +83,28 @@ export default function ProductCard({ product }) {
       {/* Content - flex-col with fixed sections */}
       <div className="p-3 flex flex-col flex-1">
         {/* Nom - har doim 2 qator joy egallaydi */}
-        <Link to={`/product/${product.id}`} className="block mb-2">
+        <Link to={`/product/${product.id}`} className="block mb-1.5">
           <h3 className="text-sm font-medium text-gray-900 line-clamp-2 min-h-[40px] hover:text-primary-600 transition-colors leading-5">
             {product.name[lang]}
           </h3>
         </Link>
+
+        {/* Reyting yoki "Yangi mahsulot" */}
+        <div className="mb-2 h-5 flex items-center">
+          {product.reviewsCount > 0 ? (
+            <div className="flex items-center gap-1">
+              <MIcon name="star" size={14} fill className="text-yellow-400" />
+              <span className="text-xs font-medium text-gray-900">
+                {Number(product.avgRating).toFixed(1)}
+              </span>
+              <span className="text-[10px] text-gray-400">({product.reviewsCount})</span>
+            </div>
+          ) : (
+            <span className="text-[10px] px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded font-medium">
+              Yangi mahsulot
+            </span>
+          )}
+        </div>
 
         {/* Narx bloki - har doim bir xil balandlikda */}
         <div className="mb-3">
@@ -118,12 +138,12 @@ export default function ProductCard({ product }) {
         >
           {inCart ? (
             <>
-              <Check className="w-4 h-4" />
+              <MIcon name="check" size={16} />
               {t('products.inCart')}
             </>
           ) : (
             <>
-              <ShoppingCart className="w-4 h-4" />
+              <MIcon name="shopping_cart" size={16} />
               {t('products.addToCart')}
             </>
           )}

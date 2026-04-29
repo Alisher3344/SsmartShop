@@ -6,18 +6,19 @@ import { useShop } from '../context/ShopContext';
 import { useAdminData } from '../context/AdminDataContext';
 import { useAuthGate } from '../context/AuthGateContext';
 import { formatPrice } from '../data/products';
+import { ordersApi } from '../api/client';
 
 export default function CartPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { cart, updateQty, removeFromCart, cartTotal, clearCart } = useShop();
-  const { activePickupPoints } = useAdminData();
+  const { activePickupPoints, products } = useAdminData();
   const { requireAuth } = useAuthGate();
   const lang = i18n.language;
 
   const [pickupPointId, setPickupPointId] = useState(null);
-  const [delivery, setDelivery] = useState('pickup');
-  const [payment, setPayment] = useState('card');
+  const [delivery, setDelivery] = useState(null);
+  const [payment, setPayment] = useState(null);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [comment, setComment] = useState('');
   const [address, setAddress] = useState('');
@@ -42,48 +43,48 @@ export default function CartPage() {
     };
   }, []);
 
-  // Pickup point default - birinchi faolini tanlaymiz
-  useEffect(() => {
-    if (!pickupPointId && activePickupPoints.length > 0) {
-      setPickupPointId(activePickupPoints[0].id);
-    }
-  }, [activePickupPoints, pickupPointId]);
-
   const deliveryFee = delivery === 'courier' ? 25000 : 0;
   const total = cartTotal + deliveryFee;
   const selectedPoint = activePickupPoints.find(p => p.id === pickupPointId);
 
-  const placeOrder = () => {
-    // Real loyihada bu yerda backend API'ga POST yuboriladi
-    const order = {
-      items: cart.map(i => ({ id: i.id, qty: i.qty, price: i.price })),
-      delivery,
-      pickup_point_id: delivery === 'pickup' ? pickupPointId : null,
-      address: delivery === 'courier' ? address : null,
-      payment,
-      comment,
-      total,
-      customer: {
-        name: user?.full_name,
-        phone: user?.phone,
-        telegram_username: user?.telegram_username,
-      },
-    };
-    console.log('Order:', order);
-    setOrderSuccess(true);
-    setTimeout(() => {
-      clearCart();
-      navigate('/');
-    }, 3000);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+
+  const placeOrder = async () => {
+    setSubmitError('');
+    setSubmitting(true);
+    try {
+      await ordersApi.create({
+        items: cart.map(i => ({ productId: i.id, qty: i.qty })),
+        deliveryType: delivery,
+        pickupPointId: delivery === 'pickup' ? pickupPointId : null,
+        deliveryAddress: delivery === 'courier' ? address : null,
+        paymentMethod: payment,
+        comment: comment || null,
+      });
+      setOrderSuccess(true);
+      setTimeout(() => {
+        clearCart();
+        navigate('/profile');
+      }, 2000);
+    } catch (e) {
+      setSubmitError(e.message || "Buyurtma yuborilmadi");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleConfirm = () => {
+    if (!delivery) {
+      alert("Iltimos, yetkazib berish turini tanlang");
+      return;
+    }
     if (delivery === 'pickup' && !pickupPointId) {
       alert("Iltimos, topshirish punktini tanlang");
       return;
     }
-    if (delivery === 'courier' && !address.trim()) {
-      alert("Iltimos, manzilni kiriting");
+    if (!payment) {
+      alert("Iltimos, to'lov usulini tanlang");
       return;
     }
     requireAuth(() => {
@@ -137,60 +138,73 @@ export default function CartPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Items */}
         <div className="lg:col-span-2 space-y-3">
-          {cart.map(item => (
-            <div key={item.id} className="card p-4 flex gap-3 sm:gap-4">
-              <Link to={`/product/${item.id}`} className="flex-shrink-0">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gray-50 rounded-lg overflow-hidden">
-                  <img
-                    src={item.image}
-                    alt={item.name[lang]}
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.target.src = `https://placehold.co/200x200/e5e7eb/6b7280?text=${item.id}`;
-                    }}
-                  />
-                </div>
-              </Link>
-
-              <div className="flex-1 min-w-0">
-                <Link to={`/product/${item.id}`}>
-                  <h3 className="font-medium text-sm sm:text-base mb-1 hover:text-primary-600 transition-colors line-clamp-2">
-                    {item.name[lang]}
-                  </h3>
+          {cart.map(item => {
+            const liveProduct = products.find(p => p.id === item.id);
+            const stock = liveProduct?.stock ?? item.stock ?? 0;
+            const reachedMax = item.qty >= stock;
+            return (
+              <div key={item.id} className="card p-4 flex gap-3 sm:gap-4">
+                <Link to={`/product/${item.id}`} className="flex-shrink-0">
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gray-50 rounded-lg overflow-hidden">
+                    <img
+                      src={item.image}
+                      alt={item.name[lang]}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        e.target.src = `https://placehold.co/200x200/e5e7eb/6b7280?text=${item.id}`;
+                      }}
+                    />
+                  </div>
                 </Link>
-                <div className="text-base sm:text-lg font-bold mb-2">
-                  {formatPrice(item.price * item.qty)} {t('common.currency')}
-                </div>
 
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1 bg-gray-50 rounded-lg p-1">
+                <div className="flex-1 min-w-0">
+                  <Link to={`/product/${item.id}`}>
+                    <h3 className="font-medium text-sm sm:text-base mb-1 hover:text-primary-600 transition-colors line-clamp-2">
+                      {item.name[lang]}
+                    </h3>
+                  </Link>
+                  <div className="text-base sm:text-lg font-bold mb-2">
+                    {formatPrice(item.price * item.qty)} {t('common.currency')}
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1 bg-gray-50 rounded-lg p-1">
+                      <button
+                        onClick={() => updateQty(item.id, -1, stock)}
+                        disabled={item.qty <= 1}
+                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-md hover:bg-white disabled:opacity-40 transition-colors flex items-center justify-center"
+                      >
+                        <Minus className="w-3 h-3 sm:w-4 sm:h-4" />
+                      </button>
+                      <span className="px-2 text-sm font-medium min-w-[24px] text-center">{item.qty}</span>
+                      <button
+                        onClick={() => updateQty(item.id, 1, stock)}
+                        disabled={reachedMax}
+                        title={reachedMax ? `Faqat ${stock} ta mavjud` : ''}
+                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-md hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+                      >
+                        <Plus className="w-3 h-3 sm:w-4 sm:h-4" />
+                      </button>
+                    </div>
+
                     <button
-                      onClick={() => updateQty(item.id, -1)}
-                      disabled={item.qty <= 1}
-                      className="w-7 h-7 sm:w-8 sm:h-8 rounded-md hover:bg-white disabled:opacity-40 transition-colors flex items-center justify-center"
+                      onClick={() => removeFromCart(item.id)}
+                      className="p-2 text-gray-400 hover:text-red-500 transition-colors"
+                      aria-label={t('cart.remove')}
                     >
-                      <Minus className="w-3 h-3 sm:w-4 sm:h-4" />
-                    </button>
-                    <span className="px-2 text-sm font-medium min-w-[24px] text-center">{item.qty}</span>
-                    <button
-                      onClick={() => updateQty(item.id, 1)}
-                      className="w-7 h-7 sm:w-8 sm:h-8 rounded-md hover:bg-white transition-colors flex items-center justify-center"
-                    >
-                      <Plus className="w-3 h-3 sm:w-4 sm:h-4" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <button
-                    onClick={() => removeFromCart(item.id)}
-                    className="p-2 text-gray-400 hover:text-red-500 transition-colors"
-                    aria-label={t('cart.remove')}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {reachedMax && (
+                    <div className="text-[11px] text-amber-700 mt-1.5">
+                      ⚠️ Maksimal {stock} ta mavjud
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Summary */}
@@ -240,38 +254,42 @@ export default function CartPage() {
             <h3 className="font-semibold mb-3">{t('cart.delivery')}</h3>
             <div className="space-y-2">
               {[
-                { id: 'pickup', label: t('cart.pickup'), desc: t('cart.pickupDesc') },
-                { id: 'courier', label: t('cart.courier'), desc: t('cart.courierDesc') },
+                { id: 'pickup', label: t('cart.pickup'), desc: t('cart.pickupDesc'), disabled: false },
+                { id: 'courier', label: t('cart.courier'), desc: t('cart.courierDesc'), disabled: true },
               ].map(opt => (
                 <label
                   key={opt.id}
-                  className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                    delivery === opt.id ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
+                  className={`flex items-start gap-3 p-3 rounded-lg border transition-colors ${
+                    opt.disabled
+                      ? 'border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed'
+                      : delivery === opt.id
+                        ? 'border-primary-500 bg-primary-50 cursor-pointer'
+                        : 'border-gray-200 hover:border-gray-300 cursor-pointer'
                   }`}
                 >
                   <input
                     type="radio"
                     checked={delivery === opt.id}
-                    onChange={() => setDelivery(opt.id)}
+                    disabled={opt.disabled}
+                    onChange={() => !opt.disabled && setDelivery(opt.id)}
                     className="mt-1 accent-primary-600"
                   />
-                  <div>
-                    <div className="font-medium text-sm">{opt.label}</div>
-                    <div className="text-xs text-gray-500">{opt.desc}</div>
+                  <div className="flex-1">
+                    <div className="font-medium text-sm flex items-center gap-2">
+                      {opt.label}
+                      {opt.disabled && (
+                        <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">
+                          TEZ KUNDA
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {opt.disabled ? "Hozircha kuryer xizmati qo'shilmagan" : opt.desc}
+                    </div>
                   </div>
                 </label>
               ))}
             </div>
-
-            {/* Manzil — faqat kuryer bo'lsa */}
-            {delivery === 'courier' && (
-              <input
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder={t('checkout.address') || 'Manzil'}
-                className="mt-3 w-full px-3 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm"
-              />
-            )}
           </div>
 
           {/* Payment */}
@@ -279,24 +297,38 @@ export default function CartPage() {
             <h3 className="font-semibold mb-3">{t('cart.payment')}</h3>
             <div className="space-y-2">
               {[
-                { id: 'card', label: t('cart.card'), desc: t('cart.cardDesc') },
-                { id: 'cash', label: t('cart.cash'), desc: t('cart.cashDesc') },
+                { id: 'card', label: t('cart.card'), desc: t('cart.cardDesc'), disabled: true },
+                { id: 'cash', label: t('cart.cash'), desc: t('cart.cashDesc'), disabled: false },
               ].map(opt => (
                 <label
                   key={opt.id}
-                  className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                    payment === opt.id ? 'border-primary-500 bg-primary-50' : 'border-gray-200 hover:border-gray-300'
+                  className={`flex items-start gap-3 p-3 rounded-lg border transition-colors ${
+                    opt.disabled
+                      ? 'border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed'
+                      : payment === opt.id
+                        ? 'border-primary-500 bg-primary-50 cursor-pointer'
+                        : 'border-gray-200 hover:border-gray-300 cursor-pointer'
                   }`}
                 >
                   <input
                     type="radio"
                     checked={payment === opt.id}
-                    onChange={() => setPayment(opt.id)}
+                    disabled={opt.disabled}
+                    onChange={() => !opt.disabled && setPayment(opt.id)}
                     className="mt-1 accent-primary-600"
                   />
-                  <div>
-                    <div className="font-medium text-sm">{opt.label}</div>
-                    <div className="text-xs text-gray-500">{opt.desc}</div>
+                  <div className="flex-1">
+                    <div className="font-medium text-sm flex items-center gap-2">
+                      {opt.label}
+                      {opt.disabled && (
+                        <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">
+                          TEZ KUNDA
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {opt.disabled ? "Hozircha karta orqali to'lash qo'shilmagan" : opt.desc}
+                    </div>
                   </div>
                 </label>
               ))}
@@ -344,11 +376,18 @@ export default function CartPage() {
               className="w-full px-3 py-2.5 mb-3 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 resize-none text-sm"
             />
 
+            {submitError && (
+              <div className="mb-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+                {submitError}
+              </div>
+            )}
+
             <button
               onClick={handleConfirm}
-              className="btn-primary w-full"
+              disabled={submitting}
+              className="btn-primary w-full disabled:opacity-50"
             >
-              {t('checkout.confirm') || "Tasdiqlash"}
+              {submitting ? "Yuborilmoqda..." : (t('checkout.confirm') || "Tasdiqlash")}
             </button>
 
             {!user && (

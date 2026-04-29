@@ -19,7 +19,7 @@ const EMPTY_BANNER = {
 };
 
 export default function AdminBanners() {
-  const { isSuperAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const { banners, addBanner, updateBanner, deleteBanner, toggleBannerActive, error } = useAdminData();
 
   const [showForm, setShowForm] = useState(false);
@@ -28,7 +28,7 @@ export default function AdminBanners() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  if (!isSuperAdmin) return <Navigate to="/dashboard" replace />;
+  if (!isAdmin) return <Navigate to="/dashboard/login" replace />;
 
   const openAdd = () => {
     setEditingId(null);

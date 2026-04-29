@@ -18,11 +18,15 @@ class Product(Base):
     category: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     subcategory: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     image: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # Qo'shimcha rasmlar (asosiy + qo'shimchalar). Bo'sh bo'lsa faqat `image` ishlatiladi.
+    images: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     stock: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     rating: Mapped[float] = mapped_column(Float, nullable=False, default=4.5)
     credit_months: Mapped[int] = mapped_column(Integer, nullable=False, default=12)
     badges: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     on_sale: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Super admin qo'lda "Ommabop" ro'yxatiga qo'sha oladi
+    is_popular: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

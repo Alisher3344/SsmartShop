@@ -1,11 +1,11 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ShoppingCart, Heart, User, Search, Menu, X, Globe, ChevronDown, Phone } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useShop } from '../context/ShopContext';
 import { useAuthGate } from '../context/AuthGateContext';
 import { categories } from '../data/products';
 import { resolveImage } from '../api/client';
+import MIcon from './MIcon';
 
 // localStorage'dan joriy foydalanuvchini olish (subscriptionsiz, biroz primitiv)
 const useCurrentUser = () => {
@@ -97,11 +97,17 @@ export default function Header() {
       <div className="hidden md:block bg-gray-50 border-b border-gray-100 text-xs">
         <div className="container-custom flex items-center justify-between h-8">
           <div className="flex items-center gap-4 text-gray-600">
-            <span>📍 {t('footer.addressValue')}</span>
-            <span>🕐 {t('footer.workHoursValue')}</span>
+            <span className="flex items-center gap-1">
+              <span className="material-symbols-outlined text-base text-primary-600">location_on</span>
+              {t('footer.addressValue')}
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="material-symbols-outlined text-base text-primary-600">timer</span>
+              {t('footer.workHoursValue')}
+            </span>
           </div>
           <a href="tel:+998987770727" className="flex items-center gap-1 text-gray-700 hover:text-primary-600">
-            <Phone className="w-3 h-3" />
+            <MIcon name="call" size={14} />
             +998 98 777 07 27
           </a>
         </div>
@@ -124,14 +130,14 @@ export default function Header() {
             onClick={() => setMegaOpen(!megaOpen)}
             className="hidden lg:flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-4 py-2.5 rounded-lg font-medium transition-colors flex-shrink-0"
           >
-            {megaOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            <MIcon name={megaOpen ? 'close' : 'menu'} size={18} />
             <span className="text-sm">{t('nav.allCategories')}</span>
           </button>
 
           {/* Search */}
           <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-2xl">
             <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <MIcon name="search" size={20} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
                 value={searchQuery}
@@ -165,7 +171,7 @@ export default function Header() {
             </div>
 
             <Link to="/favorites" className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors" aria-label={t('nav.favorites')}>
-              <Heart className="w-5 h-5 text-gray-700" />
+              <MIcon name="favorite" size={22} className="text-gray-700" />
               {favorites.length > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-medium">
                   {favorites.length}
@@ -174,7 +180,7 @@ export default function Header() {
             </Link>
 
             <Link to="/cart" className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors" aria-label={t('nav.cart')}>
-              <ShoppingCart className="w-5 h-5 text-gray-700" />
+              <MIcon name="shopping_cart" size={22} className="text-gray-700" />
               {cartCount > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 bg-primary-600 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-medium">
                   {cartCount}
@@ -199,7 +205,7 @@ export default function Header() {
                 }`}>
                   {currentUser
                     ? (userDisplayName?.[0] || 'U').toUpperCase()
-                    : <User className="w-4 h-4" />}
+                    : <MIcon name="person" size={18} />}
                 </div>
               )}
               {currentUser && (
@@ -214,7 +220,7 @@ export default function Header() {
               className="lg:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors"
               aria-label="Menu"
             >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              <MIcon name={mobileOpen ? 'close' : 'menu'} size={22} />
             </button>
           </div>
         </div>
@@ -333,7 +339,7 @@ export default function Header() {
                         <span className="text-lg">{cat.icon}</span>
                         {cat.name[lang]}
                       </span>
-                      <ChevronDown className="w-4 h-4 text-gray-400 group-open:rotate-180 transition-transform" />
+                      <MIcon name="expand_more" size={18} className="text-gray-400 group-open:rotate-180 transition-transform" />
                     </summary>
                     <div className="ml-9 mt-1 space-y-1">
                       <Link

@@ -15,8 +15,11 @@ from app.core.config import settings
 from app.core.telegram_bot import start_bot, stop_bot
 from app.db.database import AsyncSessionLocal, Base, engine
 from app.routers import banner as banner_router
+from app.routers import order as order_router
 from app.routers import pickup_point as pickup_point_router
 from app.routers import product as product_router
+from app.routers import review as review_router
+from app.routers import sales_admin as sales_admin_router
 from app.routers import upload as upload_router
 from app.routers import user as user_router
 from app.services import pickup_point_service, user_service
@@ -24,8 +27,10 @@ from app.services import pickup_point_service, user_service
 # Modellar - Base.metadata to'liq bo'lishi uchun import qilamiz
 from app.models import auth_session as _auth_session_model  # noqa: F401
 from app.models import banner as _banner_model  # noqa: F401
+from app.models import order as _order_model  # noqa: F401
 from app.models import pickup_point as _pickup_point_model  # noqa: F401
 from app.models import product as _product_model  # noqa: F401
+from app.models import review as _review_model  # noqa: F401
 from app.models import user as _user_model  # noqa: F401
 
 UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
@@ -61,7 +66,31 @@ USER_TABLE_MIGRATIONS = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS photo_url TEXT",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(32)",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS pickup_point_id INTEGER REFERENCES pickup_points(id) ON DELETE SET NULL",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(64)",
+    # Eski userlarga email prefiksidan username generatsiya qilamiz (NULL bo'lsa)
+    "UPDATE users SET username = SPLIT_PART(email, '@', 1) WHERE username IS NULL AND email IS NOT NULL",
+    # Duplikat username'larga _id qo'shamiz (unique index buzilmasligi uchun)
+    """
+    UPDATE users u SET username = u.username || '_' || u.id
+    FROM (
+        SELECT id, username,
+               ROW_NUMBER() OVER (PARTITION BY username ORDER BY id) AS rn
+        FROM users WHERE username IS NOT NULL
+    ) d
+    WHERE u.id = d.id AND d.rn > 1
+    """,
     "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_telegram_id ON users (telegram_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username ON users (username)",
+    # Orders jadvalining yangi ustunlari
+    "ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_code VARCHAR(16)",
+    "ALTER TABLE orders ADD COLUMN IF NOT EXISTS transit_code VARCHAR(16)",
+    "ALTER TABLE orders ADD COLUMN IF NOT EXISTS received_at TIMESTAMP WITH TIME ZONE",
+    "ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMP WITH TIME ZONE",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ix_orders_pickup_code ON orders (pickup_code)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ix_orders_transit_code ON orders (transit_code)",
+    # Products jadvali: ko'p rasm
+    "ALTER TABLE products ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb",
+    "ALTER TABLE products ADD COLUMN IF NOT EXISTS is_popular BOOLEAN NOT NULL DEFAULT FALSE",
 ]
 
 
@@ -85,12 +114,15 @@ async def lifespan(app: FastAPI):
     await ensure_database_exists()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        # Yengil migratsiyalar (eski DB bilan moslik uchun)
-        for stmt in USER_TABLE_MIGRATIONS:
-            try:
+
+    # Har bir migratsiya alohida tranzaksiyada — bittasi yiqilsa,
+    # qolganlari ishlayveradi (eski DB bilan moslik uchun)
+    for stmt in USER_TABLE_MIGRATIONS:
+        try:
+            async with engine.begin() as conn:
                 await conn.execute(text(stmt))
-            except Exception as e:
-                print(f"[migration] '{stmt[:60]}...' o'tkazildi: {e}")
+        except Exception as e:
+            print(f"[migration] '{stmt[:60].strip()}...' o'tkazildi: {e}")
 
     # Telegram bot username avto-aniqlash
     if settings.TELEGRAM_BOT_TOKEN and not settings.TELEGRAM_BOT_USERNAME:
@@ -104,7 +136,8 @@ async def lifespan(app: FastAPI):
     # Faqat super admin foydalanuvchisi
     async with AsyncSessionLocal() as db:
         await user_service.ensure_admin_user(
-            db, "superadmin@ssmart.uz", "super123", "Super Admin", "superadmin"
+            db, "superadmin@ssmart.uz", "super123", "Super Admin", "superadmin",
+            username="superadmin",
         )
         await pickup_point_service.ensure_default_point(db)
 
@@ -138,4 +171,7 @@ app.include_router(user_router.router, prefix="/api")
 app.include_router(product_router.router, prefix="/api")
 app.include_router(banner_router.router, prefix="/api")
 app.include_router(pickup_point_router.router, prefix="/api")
+app.include_router(sales_admin_router.router, prefix="/api")
+app.include_router(order_router.router, prefix="/api")
+app.include_router(review_router.router, prefix="/api")
 app.include_router(upload_router.router, prefix="/api")

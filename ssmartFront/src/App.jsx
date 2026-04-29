@@ -20,6 +20,10 @@ import AdminProducts from './pages/admin/AdminProducts';
 import AdminBanners from './pages/admin/AdminBanners';
 import AdminSales from './pages/admin/AdminSales';
 import AdminPickupPoints from './pages/admin/AdminPickupPoints';
+import AdminSalesAdmins from './pages/admin/AdminSalesAdmins';
+import AdminOrders from './pages/admin/AdminOrders';
+import AdminLowStock from './pages/admin/AdminLowStock';
+import AdminPopular from './pages/admin/AdminPopular';
 
 // Sayt qatlami (header + footer bilan)
 function PublicLayout({ children }) {
@@ -48,6 +52,10 @@ function App() {
                 <Route path="banners" element={<AdminBanners />} />
                 <Route path="sales" element={<AdminSales />} />
                 <Route path="pickup-points" element={<AdminPickupPoints />} />
+                <Route path="sales-admins" element={<AdminSalesAdmins />} />
+                <Route path="orders" element={<AdminOrders />} />
+                <Route path="low-stock" element={<AdminLowStock />} />
+                <Route path="popular" element={<AdminPopular />} />
               </Route>
 
               {/* Sayt routes — header/footer bilan */}

@@ -49,13 +49,28 @@ async function request(path, { method = 'GET', body, headers = {} } = {}) {
 }
 
 export const authApi = {
-  login: (email, password) =>
-    request('/users/login', { method: 'POST', body: { email, password } }),
+  // login - username
+  login: (login, password) =>
+    request('/users/login', { method: 'POST', body: { login, password } }),
   me: () => request('/users/me'),
 };
 
 export const pickupApi = {
   myPoint: () => request('/pickup-points/my'),
+  myOrders: (status) => request(`/pickup-points/my/orders${status ? '?status=' + status : ''}`),
+  // 1-kod (transit) bilan punktga qabul qilish — mahsulot ro'yxatga qo'shiladi va foydalanuvchiga 2-kod yuboriladi
+  receiveByTransitCode: (code) => request('/pickup-points/my/receive', { method: 'POST', body: { code } }),
+  // 2-kod bilan ma'lumotni ko'rish (status o'zgarmaydi)
+  lookupByPickupCode: (code) => request('/pickup-points/my/lookup', { method: 'POST', body: { code } }),
+  // 2-kodni tasdiqlash — mahsulot mijozga topshiriladi
+  deliverByCode: (code) => request('/pickup-points/my/deliver', { method: 'POST', body: { code } }),
+};
+
+export const resolveImage = (url) => {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url) || url.startsWith('data:')) return url;
+  if (url.startsWith('/uploads/')) return `${API_BASE}${url}`;
+  return url;
 };
 
 export { API_BASE };

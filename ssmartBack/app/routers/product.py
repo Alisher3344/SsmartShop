@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import require_superadmin
+from app.core.deps import require_admin
 from app.db.database import get_db
 from app.schemas.product import ProductCreate, ProductOut, ProductUpdate
 from app.services import product_service
@@ -27,7 +27,7 @@ async def get_product(product_id: int, db: AsyncSession = Depends(get_db)):
     response_model=ProductOut,
     response_model_by_alias=True,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_superadmin)],
+    dependencies=[Depends(require_admin)],
 )
 async def create_product(data: ProductCreate, db: AsyncSession = Depends(get_db)):
     return await product_service.create_product(db, data)
@@ -37,7 +37,7 @@ async def create_product(data: ProductCreate, db: AsyncSession = Depends(get_db)
     "/{product_id}",
     response_model=ProductOut,
     response_model_by_alias=True,
-    dependencies=[Depends(require_superadmin)],
+    dependencies=[Depends(require_admin)],
 )
 async def update_product(product_id: int, data: ProductUpdate, db: AsyncSession = Depends(get_db)):
     product = await product_service.get_product(db, product_id)
@@ -49,7 +49,7 @@ async def update_product(product_id: int, data: ProductUpdate, db: AsyncSession 
 @router.delete(
     "/{product_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_superadmin)],
+    dependencies=[Depends(require_admin)],
 )
 async def delete_product(product_id: int, db: AsyncSession = Depends(get_db)):
     product = await product_service.get_product(db, product_id)
@@ -62,7 +62,7 @@ async def delete_product(product_id: int, db: AsyncSession = Depends(get_db)):
     "/{product_id}/toggle-sale",
     response_model=ProductOut,
     response_model_by_alias=True,
-    dependencies=[Depends(require_superadmin)],
+    dependencies=[Depends(require_admin)],
 )
 async def toggle_sale(product_id: int, db: AsyncSession = Depends(get_db)):
     product = await product_service.get_product(db, product_id)

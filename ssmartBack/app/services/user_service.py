@@ -17,6 +17,11 @@ async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
     return result.scalar_one_or_none()
 
 
+async def get_user_by_username(db: AsyncSession, username: str) -> User | None:
+    result = await db.execute(select(User).where(User.username == username))
+    return result.scalar_one_or_none()
+
+
 async def get_user_by_id(db: AsyncSession, user_id: int) -> User | None:
     result = await db.execute(select(User).where(User.id == user_id))
     return result.scalar_one_or_none()
@@ -34,8 +39,11 @@ async def create_user(db: AsyncSession, data: UserCreate) -> User:
     return user
 
 
-async def authenticate_user(db: AsyncSession, email: str, password: str) -> User | None:
-    user = await get_user_by_email(db, email)
+async def authenticate_user(db: AsyncSession, login: str, password: str) -> User | None:
+    """login - username yoki email."""
+    user = await get_user_by_username(db, login)
+    if not user:
+        user = await get_user_by_email(db, login)
     if not user or not user.hashed_password or not verify_password(password, user.hashed_password):
         return None
     return user
@@ -46,13 +54,22 @@ async def get_user_by_telegram_id(db: AsyncSession, telegram_id: int) -> User | 
     return result.scalar_one_or_none()
 
 
-async def get_pickup_admin(db: AsyncSession, pickup_point_id: int) -> User | None:
-    """Berilgan pickup point uchun biriktirilgan adminni topadi."""
+async def list_pickup_admins(db: AsyncSession, pickup_point_id: int) -> list[User]:
+    """Berilgan pickup point uchun barcha adminlar ro'yxati."""
     result = await db.execute(
-        select(User).where(
+        select(User)
+        .where(
             User.pickup_point_id == pickup_point_id,
             User.role == "pickup_admin",
         )
+        .order_by(User.id.asc())
+    )
+    return list(result.scalars().all())
+
+
+async def get_pickup_admin_by_id(db: AsyncSession, user_id: int) -> User | None:
+    result = await db.execute(
+        select(User).where(User.id == user_id, User.role == "pickup_admin")
     )
     return result.scalar_one_or_none()
 
@@ -60,13 +77,16 @@ async def get_pickup_admin(db: AsyncSession, pickup_point_id: int) -> User | Non
 async def create_pickup_admin(
     db: AsyncSession,
     pickup_point_id: int,
-    email: str,
+    *,
+    username: str,
     password: str,
-    full_name: str | None,
+    full_name: str,
+    phone: str,
 ) -> User:
     user = User(
-        email=email,
+        username=username,
         full_name=full_name,
+        phone=phone,
         hashed_password=hash_password(password),
         role="pickup_admin",
         is_active=True,
@@ -82,17 +102,20 @@ async def update_pickup_admin(
     db: AsyncSession,
     user: User,
     *,
-    email: str | None = None,
+    username: str | None = None,
     password: str | None = None,
     full_name: str | None = None,
+    phone: str | None = None,
     is_active: bool | None = None,
 ) -> User:
-    if email is not None:
-        user.email = email
+    if username is not None:
+        user.username = username
     if password:
         user.hashed_password = hash_password(password)
     if full_name is not None:
         user.full_name = full_name
+    if phone is not None:
+        user.phone = phone
     if is_active is not None:
         user.is_active = is_active
     await db.commit()
@@ -101,6 +124,74 @@ async def update_pickup_admin(
 
 
 async def delete_pickup_admin(db: AsyncSession, user: User) -> None:
+    await db.delete(user)
+    await db.commit()
+
+
+# ===== Sotuv adminlari (mahsulot/banner ruxsati) =====
+
+async def list_sales_admins(db: AsyncSession) -> list[User]:
+    result = await db.execute(
+        select(User).where(User.role == "admin").order_by(User.id.asc())
+    )
+    return list(result.scalars().all())
+
+
+async def get_sales_admin_by_id(db: AsyncSession, user_id: int) -> User | None:
+    result = await db.execute(
+        select(User).where(User.id == user_id, User.role == "admin")
+    )
+    return result.scalar_one_or_none()
+
+
+async def create_sales_admin(
+    db: AsyncSession,
+    *,
+    username: str,
+    password: str,
+    full_name: str,
+    phone: str | None = None,
+) -> User:
+    user = User(
+        username=username,
+        full_name=full_name,
+        phone=phone,
+        hashed_password=hash_password(password),
+        role="admin",
+        is_active=True,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+async def update_sales_admin(
+    db: AsyncSession,
+    user: User,
+    *,
+    username: str | None = None,
+    password: str | None = None,
+    full_name: str | None = None,
+    phone: str | None = None,
+    is_active: bool | None = None,
+) -> User:
+    if username is not None:
+        user.username = username
+    if password:
+        user.hashed_password = hash_password(password)
+    if full_name is not None:
+        user.full_name = full_name
+    if phone is not None:
+        user.phone = phone
+    if is_active is not None:
+        user.is_active = is_active
+    await db.commit()
+    await db.refresh(user)
+    return user
+
+
+async def delete_sales_admin(db: AsyncSession, user: User) -> None:
     await db.delete(user)
     await db.commit()
 
@@ -191,7 +282,8 @@ async def get_or_create_telegram_user(db: AsyncSession, data: TelegramAuthIn) ->
 
 
 async def ensure_admin_user(
-    db: AsyncSession, email: str, password: str, full_name: str, role: str
+    db: AsyncSession, email: str, password: str, full_name: str, role: str,
+    username: str | None = None,
 ) -> User:
     """Yaratadi yoki yangilaydi - parol/rol har startda kafolatlanadi."""
     user = await get_user_by_email(db, email)
@@ -200,12 +292,15 @@ async def ensure_admin_user(
         user.role = role
         user.full_name = full_name
         user.is_active = True
+        if username and not user.username:
+            user.username = username
         await db.commit()
         await db.refresh(user)
         print(f"[seed] Admin user yangilandi: {email} (role={role})")
         return user
     user = User(
         email=email,
+        username=username,
         full_name=full_name,
         hashed_password=hash_password(password),
         role=role,

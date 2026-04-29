@@ -29,12 +29,14 @@ const VARIANTS = {
   banner: {
     width: null,
     height: null,
-    ratio: null,            // nisbat shartsiz
-    label: 'PNG (shaffof fon tavsiya etiladi)',
+    ratio: null,
+    label: 'Faqat PNG (shaffof fon)',
     aspectClass: 'aspect-video',
     previewWidth: 'w-48',
-    pngOnly: true,          // faqat PNG
-    skipDimensions: true,   // o'lcham tekshirilmaydi
+    pngOnly: true,           // faqat PNG
+    skipDimensions: true,    // o'lcham tekshirilmaydi
+    skipSize: true,          // hajm cheklov yo'q
+    skipAll: false,
   },
   free: {
     width: 800,
@@ -61,10 +63,16 @@ export default function ImageUpload({ value, onChange, variant = 'product' }) {
 
   const validateFile = (file) => {
     return new Promise((resolve) => {
+      // Hech qanday cheklov yo'q (banner uchun)
+      if (config.skipAll) {
+        resolve({ valid: true });
+        return;
+      }
+
       // 1. Format
       const ext = file.name.split('.').pop()?.toLowerCase();
 
-      // PNG-only rejim (banner uchun)
+      // PNG-only rejim
       if (config.pngOnly) {
         if (file.type !== 'image/png' || ext !== 'png') {
           resolve({
@@ -84,14 +92,16 @@ export default function ImageUpload({ value, onChange, variant = 'product' }) {
         }
       }
 
-      // 2. Hajm
-      const sizeMB = file.size / (1024 * 1024);
-      if (sizeMB > MAX_SIZE_MB) {
-        resolve({
-          valid: false,
-          error: `Hajmi ${MAX_SIZE_MB}MB dan oshmasligi kerak (joriy: ${sizeMB.toFixed(2)}MB)`
-        });
-        return;
+      // 2. Hajm (skipSize bo'lsa o'tkazib yuboramiz)
+      if (!config.skipSize) {
+        const sizeMB = file.size / (1024 * 1024);
+        if (sizeMB > MAX_SIZE_MB) {
+          resolve({
+            valid: false,
+            error: `Hajmi ${MAX_SIZE_MB}MB dan oshmasligi kerak (joriy: ${sizeMB.toFixed(2)}MB)`
+          });
+          return;
+        }
       }
 
       // 3. O'lcham
@@ -202,28 +212,30 @@ export default function ImageUpload({ value, onChange, variant = 'product' }) {
   return (
     <div className="space-y-2">
       {/* Talablar info */}
-      <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs">
-        <Info className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-        <div className="space-y-0.5 text-blue-900">
-          {config.pngOnly ? (
-            <>
-              <div><strong>Format:</strong> faqat PNG (shaffof fonli rasm)</div>
-              <div><strong>Hajm:</strong> {MAX_SIZE_MB} MB dan oshmasligi kerak</div>
-              <div><strong>O'lcham:</strong> har qanday (cheklov yo'q)</div>
-              <div className="text-blue-700">📌 Mahsulot rasmini orqa fonsiz (shaffof PNG) yuklang</div>
-            </>
-          ) : (
-            <>
-              <div><strong>Format:</strong> JPEG, JPG, WebP, PNG</div>
-              <div><strong>O'lcham:</strong> {config.label}</div>
-              <div><strong>Hajm:</strong> {MAX_SIZE_MB} MB dan oshmasligi kerak</div>
-              {variant === 'product' && (
-                <div className="text-blue-700">📌 Mahsulot uchun vertikal rasm: yaqindan, professional</div>
-              )}
-            </>
-          )}
+      {!config.skipAll && (
+        <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs">
+          <Info className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
+          <div className="space-y-0.5 text-blue-900">
+            {config.pngOnly ? (
+              <>
+                <div><strong>Format:</strong> faqat PNG (shaffof fonli rasm)</div>
+                <div><strong>Hajm:</strong> {MAX_SIZE_MB} MB dan oshmasligi kerak</div>
+                <div><strong>O'lcham:</strong> har qanday (cheklov yo'q)</div>
+                <div className="text-blue-700">📌 Mahsulot rasmini orqa fonsiz (shaffof PNG) yuklang</div>
+              </>
+            ) : (
+              <>
+                <div><strong>Format:</strong> JPEG, JPG, WebP, PNG</div>
+                <div><strong>O'lcham:</strong> {config.label}</div>
+                <div><strong>Hajm:</strong> {MAX_SIZE_MB} MB dan oshmasligi kerak</div>
+                {variant === 'product' && (
+                  <div className="text-blue-700">📌 Mahsulot uchun vertikal rasm: yaqindan, professional</div>
+                )}
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Tab tugmalari */}
       <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-lg w-fit">
@@ -276,14 +288,16 @@ export default function ImageUpload({ value, onChange, variant = 'product' }) {
                 Rasmni shu yerga tashlang yoki <span className="text-primary-600">tanlang</span>
               </p>
               <p className="text-xs text-gray-500">
-                {config.pngOnly ? 'Faqat PNG' : config.label} · max {MAX_SIZE_MB}MB
+                {config.skipAll
+                  ? 'Har qanday rasm (cheklov yo\'q)'
+                  : `${config.pngOnly ? 'Faqat PNG' : config.label} · max ${MAX_SIZE_MB}MB`}
               </p>
             </>
           )}
           <input
             ref={fileInputRef}
             type="file"
-            accept={config.pngOnly ? ".png,image/png" : ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"}
+            accept={config.skipAll ? "image/*" : (config.pngOnly ? ".png,image/png" : ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp")}
             className="hidden"
             onChange={(e) => handleFile(e.target.files?.[0])}
           />
@@ -345,7 +359,7 @@ export default function ImageUpload({ value, onChange, variant = 'product' }) {
             <input
               ref={fileInputRef}
               type="file"
-              accept={config.pngOnly ? ".png,image/png" : ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"}
+              accept={config.skipAll ? "image/*" : (config.pngOnly ? ".png,image/png" : ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp")}
               className="hidden"
               onChange={(e) => handleFile(e.target.files?.[0])}
             />

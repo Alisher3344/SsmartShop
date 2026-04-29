@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
-import { Lock, User, AlertCircle } from 'lucide-react';
+import { Lock, User, AlertCircle, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { AdminThemeProvider, useAdminTheme } from '../../context/AdminThemeContext';
 
-export default function AdminLoginPage() {
-  const { user, login, loading: authLoading } = useAuth();
+function AdminLoginInner() {
+  const { user, login, logout, loading: authLoading } = useAuth();
+  const { isDark, toggle } = useAdminTheme();
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: '', password: '' });
   const [error, setError] = useState('');
@@ -18,7 +20,13 @@ export default function AdminLoginPage() {
     setLoading(true);
     const result = await login(form.username, form.password);
     if (result.success) {
-      navigate('/dashboard');
+      const role = result.user?.role;
+      if (role !== 'admin' && role !== 'superadmin') {
+        logout();
+        setError("Bu hisob admin paneliga kirish huquqiga ega emas");
+      } else {
+        navigate('/dashboard');
+      }
     } else {
       setError(result.error);
     }
@@ -26,18 +34,39 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center container-custom py-12">
-      <div className="w-full max-w-md">
-        <div className="card p-6 sm:p-8">
-          <div className="w-24 h-24 mx-auto mb-6 flex items-center justify-center">
+    <div
+      className="admin-shell min-h-screen flex items-center justify-center container-custom py-12 relative"
+      style={{
+        background: isDark
+          ? 'radial-gradient(ellipse 80% 50% at 50% -20%, rgba(106, 28, 199, 0.28), transparent), radial-gradient(ellipse 60% 50% at 80% 120%, rgba(70, 0, 135, 0.22), transparent), #0b0d12'
+          : 'radial-gradient(ellipse 80% 60% at 50% -10%, rgba(106, 28, 199, 0.10), transparent), radial-gradient(ellipse 60% 50% at 90% 110%, rgba(245, 158, 11, 0.07), transparent), #f9fafb',
+      }}
+    >
+      <button
+        onClick={toggle}
+        className="absolute top-4 right-4 p-2.5 rounded-full bg-white/80 backdrop-blur border border-gray-200 hover:bg-white shadow-md transition-colors z-10"
+        title={isDark ? 'Light mode' : 'Dark mode'}
+      >
+        {isDark ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-gray-700" />}
+      </button>
+
+      <div className="w-full max-w-md admin-fade-in">
+        <div className="admin-login-card rounded-2xl p-6 sm:p-8">
+          <div className="w-20 h-20 mx-auto mb-5 flex items-center justify-center rounded-2xl ring-1 ring-primary-500/20"
+            style={{
+              background: 'linear-gradient(135deg, rgba(138, 76, 219, 0.18), rgba(70, 0, 135, 0.06))',
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.5), 0 8px 24px -8px rgba(70, 0, 135, 0.4)',
+            }}>
             <img
               src="/logo.png"
               alt="SMART"
-              className="w-full h-full object-contain"
+              className="w-14 h-14 object-contain"
             />
           </div>
 
-          <h1 className="text-2xl font-bold text-center mb-2">Admin panel</h1>
+          <h1 className="text-2xl font-bold text-center mb-1">
+            <span className="admin-gradient-text">SMART Admin</span>
+          </h1>
           <p className="text-center text-gray-500 text-sm mb-6">
             Kirish uchun login va parolni kiriting
           </p>
@@ -97,5 +126,13 @@ export default function AdminLoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <AdminThemeProvider>
+      <AdminLoginInner />
+    </AdminThemeProvider>
   );
 }

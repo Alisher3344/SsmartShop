@@ -15,7 +15,8 @@ class UserCreate(BaseModel):
 
 
 class UserLogin(BaseModel):
-    email: str
+    # login - username yoki email
+    login: str
     password: str
 
 
@@ -33,7 +34,7 @@ class TelegramAuthIn(BaseModel):
 class TelegramOtpStartOut(BaseModel):
     token: str
     bot_link: str
-    expires_in: int  # sekundlarda
+    expires_in: int
 
 
 class TelegramOtpVerifyIn(BaseModel):
@@ -42,12 +43,13 @@ class TelegramOtpVerifyIn(BaseModel):
 
 
 class TelegramOtpStatusOut(BaseModel):
-    status: str  # pending | code_sent | verified | expired
+    status: str
 
 
 class UserOut(BaseModel):
     id: int
     email: str | None = None
+    username: str | None = None
     full_name: str | None = None
     role: str
     is_active: bool
@@ -61,16 +63,35 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class PickupAdminCreate(BaseModel):
-    email: EmailStr
-    full_name: str | None = None
+class SalesAdminCreate(BaseModel):
+    """Sotuv admini yaratish — mahsulot/banner ruxsatiga ega."""
+    full_name: str = Field(min_length=2, max_length=255)
+    username: str = Field(min_length=2, max_length=64)
     password: str = Field(min_length=6, max_length=128)
+    phone: str | None = Field(default=None, max_length=32)
+
+
+class SalesAdminUpdate(BaseModel):
+    full_name: str | None = None
+    username: str | None = Field(default=None, min_length=2, max_length=64)
+    password: str | None = Field(default=None, min_length=6, max_length=128)
+    phone: str | None = None
+    is_active: bool | None = None
+
+
+class PickupAdminCreate(BaseModel):
+    """Punkt admini yaratish — ko'p admin bo'lishi mumkin."""
+    full_name: str = Field(min_length=2, max_length=255)
+    username: str = Field(min_length=2, max_length=64)
+    password: str = Field(min_length=6, max_length=128)
+    phone: str = Field(min_length=4, max_length=32)
 
 
 class PickupAdminUpdate(BaseModel):
-    email: EmailStr | None = None
     full_name: str | None = None
+    username: str | None = Field(default=None, min_length=2, max_length=64)
     password: str | None = Field(default=None, min_length=6, max_length=128)
+    phone: str | None = None
     is_active: bool | None = None
 
 

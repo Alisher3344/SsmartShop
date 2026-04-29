@@ -54,12 +54,14 @@ export const ShopProvider = ({ children }) => {
     setCart(prev => prev.filter(item => item.id !== id));
   };
 
-  const updateQty = (id, delta) => {
+  const updateQty = (id, delta, maxStock = Infinity) => {
     setCart(prev =>
       prev.map(item => {
         if (item.id !== id) return item;
         const newQty = item.qty + delta;
-        return newQty < 1 ? item : { ...item, qty: newQty };
+        if (newQty < 1) return item;
+        if (newQty > maxStock) return item; // stock'dan oshib ketmasin
+        return { ...item, qty: newQty };
       }).filter(item => item.qty >= 1)
     );
   };

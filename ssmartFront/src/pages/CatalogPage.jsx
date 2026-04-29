@@ -32,6 +32,17 @@ export default function CatalogPage() {
     setSearchParams(params, { replace: true });
   }, [activeCategory, activeSubcategory, searchQuery, setSearchParams]);
 
+  // URL searchParams o'zgarganda (header'dagi link bosilganda) — state'ni yangilash
+  useEffect(() => {
+    const cat = searchParams.get('category') || 'all';
+    const sub = searchParams.get('subcategory') || '';
+    const q = searchParams.get('q') || '';
+    if (cat !== activeCategory) setActiveCategory(cat);
+    if (sub !== activeSubcategory) setActiveSubcategory(sub);
+    if (q !== searchQuery) setSearchQuery(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   // Subcategory tanlanganida — uning ota-kategoriyasini ham aniqlash
   useEffect(() => {
     if (activeSubcategory) {
@@ -45,8 +56,9 @@ export default function CatalogPage() {
   const currentCategory = activeCategory !== 'all' ? findCategoryById(activeCategory) : null;
   const currentSubcategory = activeSubcategory ? findSubcategoryById(activeSubcategory) : null;
 
-  // Filtrlash
+  // Filtrlash — faqat zaxirada bor mahsulotlar
   const filtered = products
+    .filter(p => p.stock > 0)
     .filter(p => activeCategory === 'all' || p.category === activeCategory)
     .filter(p => !activeSubcategory || p.subcategory === activeSubcategory)
     .filter(p => {
@@ -58,7 +70,7 @@ export default function CatalogPage() {
     .sort((a, b) => {
       if (sortBy === 'price-asc') return a.price - b.price;
       if (sortBy === 'price-desc') return b.price - a.price;
-      if (sortBy === 'rating') return b.rating - a.rating;
+      if (sortBy === 'rating') return (b.avgRating || 0) - (a.avgRating || 0);
       return 0;
     });
 

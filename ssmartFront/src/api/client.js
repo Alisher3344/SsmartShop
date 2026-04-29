@@ -3,10 +3,13 @@
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 const TOKEN_KEY = 'ssmart_admin_token';
+const USER_TOKEN_KEY = 'ssmart_user_token';
 
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
 export const setToken = (token) => sessionStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY);
+
+export const getUserToken = () => localStorage.getItem(USER_TOKEN_KEY);
 
 // Backend rasm URL'ini absolyut qilib qaytaradi
 export const resolveImage = (url) => {
@@ -24,8 +27,8 @@ class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body, headers = {}, isForm = false } = {}) {
-  const token = getToken();
+async function request(path, { method = 'GET', body, headers = {}, isForm = false, auth = 'admin' } = {}) {
+  const token = auth === 'user' ? getUserToken() : getToken();
   const finalHeaders = { ...headers };
   if (token) finalHeaders.Authorization = `Bearer ${token}`;
   if (!isForm && body !== undefined) finalHeaders['Content-Type'] = 'application/json';
@@ -65,8 +68,9 @@ function extractErrorMessage(payload, fallback = 'Request failed') {
 
 // ===== AUTH =====
 export const authApi = {
-  login: (email, password) =>
-    request('/users/login', { method: 'POST', body: { email, password } }),
+  // login - username yoki email
+  login: (login, password) =>
+    request('/users/login', { method: 'POST', body: { login, password } }),
   me: () => request('/users/me'),
   // Telegram bot orqali OTP login (asosiy)
   telegramOtpStart: () => request('/users/telegram-otp/start', { method: 'POST' }),
@@ -99,11 +103,45 @@ export const pickupPointsApi = {
   create: (data) => request('/pickup-points', { method: 'POST', body: data }),
   update: (id, data) => request(`/pickup-points/${id}`, { method: 'PUT', body: data }),
   delete: (id) => request(`/pickup-points/${id}`, { method: 'DELETE' }),
-  // Punktga biriktirilgan admin
-  getAdmin: (id) => request(`/pickup-points/${id}/admin`),
-  createAdmin: (id, data) => request(`/pickup-points/${id}/admin`, { method: 'POST', body: data }),
-  updateAdmin: (id, data) => request(`/pickup-points/${id}/admin`, { method: 'PUT', body: data }),
-  deleteAdmin: (id) => request(`/pickup-points/${id}/admin`, { method: 'DELETE' }),
+  // Adminlar (ko'pchilik bo'lishi mumkin)
+  listAdmins: (pointId) => request(`/pickup-points/${pointId}/admins`),
+  createAdmin: (pointId, data) => request(`/pickup-points/${pointId}/admins`, { method: 'POST', body: data }),
+  updateAdmin: (userId, data) => request(`/pickup-points/admins/${userId}`, { method: 'PUT', body: data }),
+  deleteAdmin: (userId) => request(`/pickup-points/admins/${userId}`, { method: 'DELETE' }),
+};
+
+// ===== REVIEWS =====
+export const reviewsApi = {
+  myPending: () => request('/reviews/my-pending', { auth: 'user' }),
+  myReviews: () => request('/reviews/my', { auth: 'user' }),
+  forProduct: (productId) => request(`/reviews/product/${productId}`),
+  create: (data) => request('/reviews', { method: 'POST', body: data, auth: 'user' }),
+};
+
+// ===== ORDERS =====
+export const ordersApi = {
+  // Foydalanuvchi tokenidan foydalanadi
+  create: (data) => request('/orders', { method: 'POST', body: data, auth: 'user' }),
+  myOrders: () => request('/orders/my', { auth: 'user' }),
+  cancelMine: (id) => request(`/orders/${id}/cancel`, { method: 'POST', auth: 'user' }),
+  // Admin tokeni
+  list: (filters = {}) => {
+    const qs = new URLSearchParams();
+    if (filters.pickupPointId) qs.set('pickup_point_id', filters.pickupPointId);
+    if (filters.status) qs.set('status', filters.status);
+    const s = qs.toString();
+    return request(`/orders${s ? '?' + s : ''}`);
+  },
+  confirm: (id) => request(`/orders/${id}/confirm`, { method: 'POST' }),
+  cancel: (id) => request(`/orders/${id}/cancel`, { method: 'POST' }),
+};
+
+// ===== SALES ADMINS (faqat superadmin) =====
+export const salesAdminsApi = {
+  list: () => request('/sales-admins'),
+  create: (data) => request('/sales-admins', { method: 'POST', body: data }),
+  update: (id, data) => request(`/sales-admins/${id}`, { method: 'PUT', body: data }),
+  delete: (id) => request(`/sales-admins/${id}`, { method: 'DELETE' }),
 };
 
 // ===== UPLOAD =====

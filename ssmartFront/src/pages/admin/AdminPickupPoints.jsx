@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Plus, Pencil, Trash2, X, Save, MapPin, Eye, EyeOff, UserCog, KeyRound } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Save, MapPin, Eye, EyeOff, UserCog, KeyRound, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAdminData } from '../../context/AdminDataContext';
 import { pickupPointsApi } from '../../api/client';
@@ -13,6 +13,18 @@ const EMPTY_POINT = {
   active: true,
 };
 
+// Telefon maska: +998 XX XXX-XX-XX
+const formatPhone = (raw) => {
+  const digits = (raw || '').replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
+  if (!digits) return '';
+  let out = '+998 ' + digits.slice(0, 2);
+  if (digits.length > 2) out += ' ' + digits.slice(2, 5);
+  if (digits.length > 5) out += '-' + digits.slice(5, 7);
+  if (digits.length > 7) out += '-' + digits.slice(7, 9);
+  return out;
+};
+const phoneToDigits = (raw) => (raw || '').replace(/\D/g, '').replace(/^998/, '');
+
 export default function AdminPickupPoints() {
   const { isSuperAdmin } = useAuth();
   const { pickupPoints, addPickupPoint, updatePickupPoint, deletePickupPoint, error } = useAdminData();
@@ -23,7 +35,7 @@ export default function AdminPickupPoints() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const [adminPoint, setAdminPoint] = useState(null); // qaysi punkt uchun admin modal ochiq
+  const [adminPoint, setAdminPoint] = useState(null);
 
   if (!isSuperAdmin) return <Navigate to="/dashboard" replace />;
 
@@ -104,7 +116,7 @@ export default function AdminPickupPoints() {
             <span className="text-[10px] bg-accent-500 text-white px-2 py-0.5 rounded font-bold">SUPER</span>
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Mijozlar buyurtmani olib ketishi mumkin bo'lgan joylar. Har punktga alohida admin biriktirish mumkin.
+            Har punktga bir nechta admin biriktirish mumkin
           </p>
         </div>
         <button onClick={openAdd} className="btn-primary flex items-center gap-2">
@@ -163,7 +175,7 @@ export default function AdminPickupPoints() {
               <button
                 onClick={() => setAdminPoint(point)}
                 className="p-1.5 text-gray-600 hover:bg-blue-50 hover:text-blue-700 rounded-md transition-colors"
-                title="Admin biriktirish"
+                title="Adminlar"
               >
                 <UserCog className="w-3.5 h-3.5" />
               </button>
@@ -184,13 +196,13 @@ export default function AdminPickupPoints() {
             </div>
 
             <p className="text-xs text-gray-400 text-center mt-2">
-              Admin biriktirish uchun kartaga bosing
+              Adminlarni boshqarish uchun bosing
             </p>
           </div>
         ))}
       </div>
 
-      {/* Form modal (punkt) */}
+      {/* Punkt form modali */}
       {showForm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white rounded-xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
@@ -274,7 +286,7 @@ export default function AdminPickupPoints() {
                   onChange={(e) => setForm({ ...form, active: e.target.checked })}
                   className="accent-primary-600 w-4 h-4"
                 />
-                <span>Faol (mijozlarga ko'rsatiladi)</span>
+                <span>Faol</span>
               </label>
 
               {formError && (
@@ -297,9 +309,9 @@ export default function AdminPickupPoints() {
         </div>
       )}
 
-      {/* Admin modal */}
+      {/* Adminlar modali */}
       {adminPoint && (
-        <PickupAdminModal
+        <PickupAdminsModal
           point={adminPoint}
           onClose={() => setAdminPoint(null)}
         />
@@ -308,92 +320,47 @@ export default function AdminPickupPoints() {
   );
 }
 
-// ============== Admin biriktirish modali ==============
+// ============== Adminlar ro'yxati va boshqaruvi modali ==============
 
-function PickupAdminModal({ point, onClose }) {
-  const [admin, setAdmin] = useState(undefined); // undefined=loading, null=yo'q, object=bor
+function PickupAdminsModal({ point, onClose }) {
+  const [admins, setAdmins] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ email: '', full_name: '', password: '' });
-  const [editing, setEditing] = useState(false);
+  const [editingAdmin, setEditingAdmin] = useState(null); // null=ro'yxat, {}=yangi, {...}=tahrir
 
-  // Adminni yuklash
-  useEffect(() => {
-    let alive = true;
+  const refresh = async () => {
     setLoading(true);
-    pickupPointsApi.getAdmin(point.id)
-      .then(res => { if (alive) setAdmin(res); })
-      .catch(() => { if (alive) setAdmin(null); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [point.id]);
-
-  const handleCreate = async (e) => {
-    e.preventDefault();
     setError('');
-    setSubmitting(true);
     try {
-      const created = await pickupPointsApi.createAdmin(point.id, {
-        email: form.email,
-        full_name: form.full_name || null,
-        password: form.password,
-      });
-      setAdmin(created);
-      setForm({ email: '', full_name: '', password: '' });
-    } catch (err) {
-      setError(err.message || 'Yaratishda xatolik');
+      const list = await pickupPointsApi.listAdmins(point.id);
+      setAdmins(list);
+    } catch (e) {
+      setError(e.message || "Adminlarni yuklab bo'lmadi");
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
-  const handleUpdate = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSubmitting(true);
-    try {
-      const updates = {};
-      if (form.email && form.email !== admin.email) updates.email = form.email;
-      if (form.full_name !== (admin.full_name || '')) updates.full_name = form.full_name || null;
-      if (form.password) updates.password = form.password;
-      const updated = await pickupPointsApi.updateAdmin(point.id, updates);
-      setAdmin(updated);
-      setEditing(false);
-      setForm({ email: '', full_name: '', password: '' });
-    } catch (err) {
-      setError(err.message || 'Yangilashda xatolik');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  useEffect(() => { refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [point.id]);
 
-  const handleDelete = async () => {
-    if (!confirm("Adminni o'chirishni tasdiqlaysizmi?")) return;
-    setSubmitting(true);
+  const handleDelete = async (admin) => {
+    if (!confirm(`"${admin.username}" adminni o'chirishni tasdiqlaysizmi?`)) return;
     try {
-      await pickupPointsApi.deleteAdmin(point.id);
-      setAdmin(null);
-    } catch (err) {
-      setError(err.message || "O'chirishda xatolik");
-    } finally {
-      setSubmitting(false);
+      await pickupPointsApi.deleteAdmin(admin.id);
+      await refresh();
+    } catch (e) {
+      alert("O'chirishda xatolik: " + (e.message || ''));
     }
-  };
-
-  const startEdit = () => {
-    setForm({ email: admin.email, full_name: admin.full_name || '', password: '' });
-    setEditing(true);
   };
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-fade-in">
-      <div className="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 bg-white border-b border-gray-200 px-5 py-4 flex items-center justify-between z-10">
           <div className="min-w-0">
             <h2 className="text-lg font-bold flex items-center gap-2">
               <UserCog className="w-5 h-5 text-blue-600" />
-              Punkt admini
+              Punkt adminlari
             </h2>
             <p className="text-xs text-gray-500 truncate">{point.name?.uz} — {point.address?.uz}</p>
           </div>
@@ -403,31 +370,20 @@ function PickupAdminModal({ point, onClose }) {
         </div>
 
         <div className="p-5">
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-            </div>
-          ) : admin && !editing ? (
+          {editingAdmin !== null ? (
+            <PickupAdminForm
+              point={point}
+              admin={editingAdmin}
+              onCancel={() => setEditingAdmin(null)}
+              onSaved={async () => { setEditingAdmin(null); await refresh(); }}
+            />
+          ) : (
             <>
-              <div className="card p-4 bg-blue-50 border-blue-200 mb-4">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold">
-                    {(admin.full_name || admin.email)[0]?.toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-semibold truncate">{admin.full_name || '—'}</div>
-                    <div className="text-xs text-gray-600 truncate">{admin.email}</div>
-                  </div>
+              {loading && (
+                <div className="flex justify-center py-8">
+                  <div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
                 </div>
-                <div className="text-xs text-gray-700 space-y-1 mt-3 pt-3 border-t border-blue-200">
-                  <div>Rol: <strong>pickup_admin</strong></div>
-                  <div>Holat: {admin.is_active ? '✓ Faol' : '✗ Faol emas'}</div>
-                </div>
-              </div>
-
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800 mb-4">
-                Admin <code className="bg-white px-1.5 py-0.5 rounded">http://localhost:5174</code> manzili orqali kirishi mumkin
-              </div>
+              )}
 
               {error && (
                 <div className="mb-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
@@ -435,98 +391,191 @@ function PickupAdminModal({ point, onClose }) {
                 </div>
               )}
 
-              <div className="flex gap-2">
-                <button onClick={startEdit} className="btn-secondary flex-1 flex items-center justify-center gap-2">
-                  <Pencil className="w-4 h-4" />
-                  Tahrirlash
-                </button>
-                <button
-                  onClick={handleDelete}
-                  disabled={submitting}
-                  className="px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  O'chirish
-                </button>
-              </div>
-            </>
-          ) : (
-            <form onSubmit={admin && editing ? handleUpdate : handleCreate} className="space-y-3">
-              {!admin && (
-                <p className="text-sm text-gray-600 mb-2">
-                  Bu punktga hali admin biriktirilmagan. Yangi admin yarating:
-                </p>
-              )}
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Email (login) *
-                </label>
-                <input
-                  required
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  placeholder="qarshi-admin@ssmart.uz"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Ism Familiya</label>
-                <input
-                  value={form.full_name}
-                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                  placeholder="Aliqulov Alisher"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  <KeyRound className="w-3.5 h-3.5 inline mr-1" />
-                  Parol {editing ? "(o'zgartirmasangiz bo'sh qoldiring)" : "*"}
-                </label>
-                <input
-                  type="text"
-                  required={!editing}
-                  minLength={editing ? 0 : 6}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder={editing ? "Bo'sh qoldiring" : "Kamida 6 ta belgi"}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm font-mono"
-                />
-              </div>
-
-              {error && (
-                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-                  {error}
+              {!loading && admins.length === 0 && (
+                <div className="text-center py-6 text-gray-500">
+                  <UserIcon className="w-10 h-10 mx-auto mb-2 text-gray-300" />
+                  <p className="text-sm">Hali admin biriktirilmagan</p>
                 </div>
               )}
 
-              <div className="flex gap-3 pt-3 border-t border-gray-100">
-                {editing && (
-                  <button
-                    type="button"
-                    onClick={() => { setEditing(false); setForm({ email: '', full_name: '', password: '' }); }}
-                    className="btn-secondary flex-1"
-                  >
-                    Bekor qilish
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="btn-primary flex-1 flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  <Save className="w-4 h-4" />
-                  {submitting ? 'Saqlanmoqda...' : editing ? 'Yangilash' : 'Admin yaratish'}
-                </button>
+              {!loading && admins.length > 0 && (
+                <div className="space-y-2 mb-4">
+                  {admins.map(admin => (
+                    <div key={admin.id} className="card p-3 flex items-center gap-3">
+                      <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold flex-shrink-0">
+                        {(admin.full_name || admin.username || '?')[0]?.toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold truncate">{admin.full_name || '—'}</div>
+                        <div className="text-xs text-gray-600 flex items-center gap-2 flex-wrap">
+                          <span>👤 {admin.username}</span>
+                          {admin.phone && <span>📞 {admin.phone}</span>}
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setEditingAdmin(admin)}
+                        className="p-1.5 text-gray-600 hover:bg-primary-50 hover:text-primary-700 rounded-md"
+                        title="Tahrirlash"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(admin)}
+                        className="p-1.5 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded-md"
+                        title="O'chirish"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <button
+                onClick={() => setEditingAdmin({})}
+                className="btn-primary w-full flex items-center justify-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                Yangi admin qo'shish
+              </button>
+
+              <div className="mt-4 bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
+                Adminlar <code className="bg-white px-1.5 py-0.5 rounded">http://localhost:5174</code> orqali username + parol bilan kira oladi
               </div>
-            </form>
+            </>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+// ============== Yangi/eski admin formasi ==============
+
+function PickupAdminForm({ point, admin, onCancel, onSaved }) {
+  const isEdit = !!admin?.id;
+  const [form, setForm] = useState({
+    full_name: admin?.full_name || '',
+    username: admin?.username || '',
+    password: '',
+    phone: admin?.phone ? formatPhone(admin.phone) : '',
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    const phoneDigits = phoneToDigits(form.phone);
+    if (!isEdit && phoneDigits.length !== 9) {
+      setError("Telefon raqamni to'liq kiriting");
+      return;
+    }
+    if (form.password && form.password.length < 6) {
+      setError("Parol kamida 6 ta belgi bo'lishi kerak");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (isEdit) {
+        const updates = {};
+        if (form.full_name && form.full_name !== admin.full_name) updates.full_name = form.full_name;
+        if (form.username && form.username !== admin.username) updates.username = form.username.trim().toLowerCase();
+        if (form.password) updates.password = form.password;
+        if (phoneDigits.length === 9) {
+          const newPhone = '+998' + phoneDigits;
+          if (newPhone !== admin.phone) updates.phone = newPhone;
+        }
+        await pickupPointsApi.updateAdmin(admin.id, updates);
+      } else {
+        await pickupPointsApi.createAdmin(point.id, {
+          full_name: form.full_name.trim(),
+          username: form.username.trim().toLowerCase(),
+          password: form.password,
+          phone: '+998' + phoneDigits,
+        });
+      }
+      onSaved();
+    } catch (err) {
+      setError(err.message || 'Saqlashda xatolik');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <h3 className="font-semibold text-gray-900 mb-2">
+        {isEdit ? `${admin.full_name || admin.username}'ni tahrirlash` : 'Yangi admin'}
+      </h3>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1.5">Ism Familiya *</label>
+        <input
+          required
+          value={form.full_name}
+          onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+          placeholder="Aliqulov Alisher"
+          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1.5">Username (login) *</label>
+        <input
+          required
+          value={form.username}
+          onChange={(e) => setForm({ ...form, username: e.target.value.replace(/[^a-z0-9_-]/gi, '') })}
+          placeholder="qarshi_admin"
+          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm font-mono"
+        />
+        <p className="text-[10px] text-gray-500 mt-0.5">Faqat lotin harflari, raqam, _ va -</p>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+          <KeyRound className="w-3.5 h-3.5 inline mr-1" />
+          Parol {isEdit ? "(o'zgartirmasangiz bo'sh qoldiring)" : "*"}
+        </label>
+        <input
+          type="text"
+          required={!isEdit}
+          value={form.password}
+          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          placeholder={isEdit ? "Bo'sh qoldiring" : "Kamida 6 ta belgi"}
+          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm font-mono"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1.5">Telefon raqam *</label>
+        <input
+          type="tel"
+          required={!isEdit}
+          inputMode="numeric"
+          value={form.phone}
+          onChange={(e) => setForm({ ...form, phone: formatPhone(e.target.value) })}
+          placeholder="+998 90 123-45-67"
+          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm font-mono"
+        />
+      </div>
+
+      {error && (
+        <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="flex gap-3 pt-3 border-t border-gray-100">
+        <button type="button" onClick={onCancel} disabled={submitting} className="btn-secondary flex-1 disabled:opacity-50">
+          Bekor qilish
+        </button>
+        <button type="submit" disabled={submitting} className="btn-primary flex-1 flex items-center justify-center gap-2 disabled:opacity-50">
+          <Save className="w-4 h-4" />
+          {submitting ? 'Saqlanmoqda...' : isEdit ? 'Yangilash' : "Qo'shish"}
+        </button>
+      </div>
+    </form>
   );
 }

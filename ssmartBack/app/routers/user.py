@@ -49,9 +49,9 @@ async def register(data: UserCreate, db: AsyncSession = Depends(get_db)):
 
 @router.post("/login", response_model=Token)
 async def login(data: UserLogin, db: AsyncSession = Depends(get_db)):
-    user = await user_service.authenticate_user(db, data.email, data.password)
+    user = await user_service.authenticate_user(db, data.login, data.password)
     if not user:
-        raise HTTPException(status_code=401, detail="Incorrect email or password")
+        raise HTTPException(status_code=401, detail="Login yoki parol noto'g'ri")
     token = create_access_token(user.id)
     return Token(access_token=token, user=UserOut.model_validate(user))
 

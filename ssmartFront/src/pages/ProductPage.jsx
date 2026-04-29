@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Heart, ShoppingCart, Check, ArrowLeft, Star, Truck, ShieldCheck, CreditCard } from 'lucide-react';
+import { Heart, ShoppingCart, Check, ArrowLeft, Star, Truck, ShieldCheck, CreditCard, MessageSquare } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
 import { useAuthGate } from '../context/AuthGateContext';
 import { formatPrice, calculateMonthly } from '../data/products';
 import { useAdminData } from '../context/AdminDataContext';
+import { reviewsApi, resolveImage } from '../api/client';
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -16,6 +18,19 @@ export default function ProductPage() {
 
   const product = products.find(p => p.id === parseInt(id));
   const lang = i18n.language;
+
+  // Hooks shartli return'dan oldin chaqirilishi shart
+  const allImages = product
+    ? (product.images && product.images.length > 0
+        ? product.images
+        : (product.image ? [product.image] : []))
+    : [];
+  const [activeImage, setActiveImage] = useState('');
+
+  useEffect(() => {
+    if (product) setActiveImage(allImages[0] || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
 
   const handleAddToCart = () => {
     requireAuth(() => addToCart(product));
@@ -45,6 +60,7 @@ export default function ProductPage() {
   const discount = product.oldPrice
     ? Math.round((1 - product.price / product.oldPrice) * 100)
     : 0;
+  const hasMultiple = allImages.length > 1;
 
   return (
     <div className="container-custom py-6 animate-fade-in">
@@ -57,30 +73,67 @@ export default function ProductPage() {
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Image */}
-        <div className="card overflow-hidden">
-          <div className="aspect-square bg-gray-50 relative">
-            <img
-              src={product.image}
-              alt={product.name[lang]}
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                e.target.src = `https://placehold.co/600x600/e5e7eb/6b7280?text=${encodeURIComponent(product.name[lang])}`;
-              }}
-            />
-            {discount > 0 && (
-              <div className="absolute top-4 left-4 bg-red-500 text-white text-sm font-bold px-3 py-1.5 rounded-md">
-                −{discount}%
-              </div>
-            )}
+        {/* Gallery */}
+        <div className="flex gap-3">
+          {hasMultiple && (
+            <div className="flex flex-col gap-2 w-16 sm:w-20 flex-shrink-0">
+              {allImages.map((img, idx) => (
+                <button
+                  key={`${img}-${idx}`}
+                  onMouseEnter={() => setActiveImage(img)}
+                  onClick={() => setActiveImage(img)}
+                  className={`aspect-square rounded-lg overflow-hidden border-2 transition-colors ${
+                    activeImage === img
+                      ? 'border-primary-600'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                >
+                  <img
+                    src={resolveImage(img)}
+                    alt=""
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.target.src = `https://placehold.co/100x100/e5e7eb/6b7280?text=${idx + 1}`;
+                    }}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="card overflow-hidden flex-1">
+            <div className="aspect-square bg-gray-50 relative">
+              <img
+                src={resolveImage(activeImage || product.image)}
+                alt={product.name[lang]}
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  e.target.src = `https://placehold.co/600x600/e5e7eb/6b7280?text=${encodeURIComponent(product.name[lang])}`;
+                }}
+              />
+              {discount > 0 && (
+                <div className="absolute top-4 left-4 bg-red-500 text-white text-sm font-bold px-3 py-1.5 rounded-md">
+                  −{discount}%
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Info */}
         <div>
-          <div className="flex items-center gap-1 mb-3">
-            <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-            <span className="text-sm font-medium">{product.rating}</span>
+          <div className="flex items-center gap-2 mb-3">
+            {product.reviewsCount > 0 ? (
+              <div className="flex items-center gap-1">
+                <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                <span className="text-sm font-medium">{product.avgRating?.toFixed(1)}</span>
+                <span className="text-xs text-gray-400">({product.reviewsCount})</span>
+              </div>
+            ) : (
+              <span className="text-xs px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full font-medium">
+                Yangi mahsulot
+              </span>
+            )}
             <span className="text-sm text-gray-500 ml-2">
               {product.stock} {t('products.stock')}
             </span>
@@ -173,6 +226,94 @@ export default function ProductPage() {
           </div>
         </div>
       </div>
+
+      {/* Sharhlar bo'limi */}
+      <ProductReviews productId={product.id} />
+    </div>
+  );
+}
+
+function ProductReviews({ productId }) {
+  const [reviews, setReviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    reviewsApi.forProduct(productId)
+      .then(setReviews)
+      .catch(() => setReviews([]))
+      .finally(() => setLoading(false));
+  }, [productId]);
+
+  const avg = reviews.length > 0
+    ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
+    : 0;
+
+  return (
+    <div className="mt-12">
+      <div className="flex items-center gap-3 mb-5">
+        <MessageSquare className="w-6 h-6 text-gray-700" />
+        <h2 className="text-2xl font-bold">Mahsulot sharhlari</h2>
+        {reviews.length > 0 && (
+          <div className="ml-2 flex items-center gap-1.5">
+            <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+            <span className="font-bold">{avg.toFixed(1)}</span>
+            <span className="text-gray-500 text-sm">({reviews.length})</span>
+          </div>
+        )}
+      </div>
+
+      {loading && (
+        <div className="flex justify-center py-8">
+          <div className="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      )}
+
+      {!loading && reviews.length === 0 && (
+        <div className="card p-8 text-center text-gray-500">
+          <MessageSquare className="w-10 h-10 mx-auto mb-2 text-gray-300" />
+          <p className="text-sm">Hozircha sharhlar yo'q</p>
+          <p className="text-xs text-gray-400 mt-1">Birinchi bo'lib sharh qoldiring</p>
+        </div>
+      )}
+
+      {!loading && reviews.length > 0 && (
+        <div className="space-y-3">
+          {reviews.map((r) => (
+            <div key={r.id} className="card p-4">
+              <div className="flex items-start gap-3 mb-2">
+                <div className="w-10 h-10 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold flex-shrink-0">
+                  {(r.userName || '?')[0]?.toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium">{r.userName}</div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star
+                          key={n}
+                          className="w-3.5 h-3.5"
+                          fill={n <= r.rating ? "#f59e0b" : "none"}
+                          stroke={n <= r.rating ? "#f59e0b" : "#9ca3af"}
+                          strokeWidth={1.5}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-xs text-gray-400">
+                      {new Date(r.createdAt).toLocaleDateString('uz-UZ')}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              {r.text && (
+                <p className="text-sm text-gray-700 ml-13" style={{ marginLeft: '52px' }}>
+                  {r.text}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

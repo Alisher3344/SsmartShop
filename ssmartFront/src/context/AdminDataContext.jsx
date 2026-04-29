@@ -73,6 +73,13 @@ export const AdminDataProvider = ({ children }) => {
     setProducts(prev => prev.map(p => (p.id === id ? normalizeProduct(updated) : p)));
   };
 
+  const togglePopular = async (id) => {
+    const product = products.find(p => p.id === id);
+    if (!product) return;
+    const updated = await productsApi.update(id, { isPopular: !product.isPopular });
+    setProducts(prev => prev.map(p => (p.id === id ? normalizeProduct(updated) : p)));
+  };
+
   // ===== BANNERLAR =====
   const addBanner = async (banner) => {
     const created = await bannersApi.create(banner);
@@ -120,6 +127,7 @@ export const AdminDataProvider = ({ children }) => {
     activeBanners: banners.filter(b => b.active),
     activePickupPoints: pickupPoints.filter(p => p.active),
     saleProducts: products.filter(p => p.onSale),
+    popularProducts: products.filter(p => p.isPopular),
     loading,
     error,
     refresh,
@@ -127,6 +135,7 @@ export const AdminDataProvider = ({ children }) => {
     updateProduct,
     deleteProduct,
     toggleSale,
+    togglePopular,
     addBanner,
     updateBanner,
     deleteBanner,

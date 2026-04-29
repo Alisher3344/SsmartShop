@@ -1,10 +1,11 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { AuthProvider, useAuth } from './context/AuthContext'
+import { ThemeProvider } from './context/ThemeContext'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
-import { AuthProvider, useAuth } from './context/AuthContext'
 
-function ProtectedRoute({ children }) {
+function AppShell() {
   const { user, loading } = useAuth()
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -12,7 +13,9 @@ function ProtectedRoute({ children }) {
       </div>
     )
   }
-  if (!user) return <Navigate to="/login" replace />
+
+  if (!user) return <LoginPage />
+
   if (user.role !== 'pickup_admin') {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
@@ -25,27 +28,17 @@ function ProtectedRoute({ children }) {
       </div>
     )
   }
-  return children
+
+  return <DashboardPage />
 }
 
 function App() {
   return (
-    <BrowserRouter>
+    <ThemeProvider>
       <AuthProvider>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <AppShell />
       </AuthProvider>
-    </BrowserRouter>
+    </ThemeProvider>
   )
 }
 

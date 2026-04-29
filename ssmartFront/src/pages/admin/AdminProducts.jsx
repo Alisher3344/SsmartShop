@@ -15,10 +15,12 @@ const EMPTY_PRODUCT = {
   category: 'large-appliances',
   subcategory: '',
   image: '',
+  images: [],
   stock: '',
   rating: 4.5,
   creditMonths: 12,
-  badges: [], // super admin tanlaydigan yorliqlar (sale, warranty, bestseller)
+  badges: [],
+  isPopular: false,
 };
 
 export default function AdminProducts() {
@@ -48,7 +50,9 @@ export default function AdminProducts() {
     setForm({
       ...product,
       oldPrice: product.oldPrice || '',
-      badges: product.badges || [], // eski mahsulotlarda yo'q bo'lsa
+      images: product.images?.length ? product.images : (product.image ? [product.image] : []),
+      badges: product.badges || [],
+      isPopular: product.isPopular || false,
     });
     setShowForm(true);
   };
@@ -62,12 +66,16 @@ export default function AdminProducts() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
+    const allImages = (form.images && form.images.length > 0)
+      ? form.images
+      : (form.image ? [form.image] : []);
     const productData = {
       name: form.name,
       description: form.description,
       category: form.category,
       subcategory: form.subcategory || null,
-      image: form.image,
+      image: allImages[0] || form.image,
+      images: allImages,
       badges: form.badges || [],
       price: Number(form.price),
       oldPrice: form.oldPrice ? Number(form.oldPrice) : null,
@@ -75,6 +83,7 @@ export default function AdminProducts() {
       rating: Number(form.rating) || 4.5,
       creditMonths: Number(form.creditMonths) || 12,
       onSale: form.onSale || false,
+      isPopular: !!form.isPopular,
     };
 
     setSubmitting(true);
@@ -396,15 +405,77 @@ export default function AdminProducts() {
                 </div>
               </div>
 
-              {/* Mahsulot rasmi */}
+              {/* Mahsulot rasmlari (max 5 ta) */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Mahsulot rasmi *
+                  Mahsulot rasmlari * <span className="text-xs text-gray-500 font-normal">
+                    (birinchi rasm asosiy bo'ladi · {form.images?.length || 0}/5)
+                  </span>
                 </label>
-                <ImageUpload
-                  value={form.image}
-                  onChange={(img) => setForm({ ...form, image: img })}
-                />
+
+                {/* Mavjud rasmlar gallery */}
+                {form.images && form.images.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {form.images.map((img, idx) => (
+                      <div key={`${img}-${idx}`} className="relative group">
+                        <div className={`w-20 h-20 rounded-lg overflow-hidden border-2 ${
+                          idx === 0 ? 'border-primary-500' : 'border-gray-200'
+                        } bg-gray-50`}>
+                          <img src={resolveImage(img)} alt="" className="w-full h-full object-cover" />
+                        </div>
+                        {idx === 0 && (
+                          <span className="absolute top-0.5 left-0.5 bg-primary-600 text-white text-[8px] font-bold px-1 py-0.5 rounded">
+                            ASOSIY
+                          </span>
+                        )}
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-center justify-center gap-1">
+                          {idx !== 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const arr = [...form.images];
+                                [arr[0], arr[idx]] = [arr[idx], arr[0]];
+                                setForm({ ...form, images: arr, image: arr[0] });
+                              }}
+                              className="w-6 h-6 bg-white text-gray-700 rounded text-[9px] font-bold hover:bg-primary-50"
+                              title="Asosiy qilish"
+                            >
+                              ★
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const arr = form.images.filter((_, i) => i !== idx);
+                              setForm({ ...form, images: arr, image: arr[0] || '' });
+                            }}
+                            className="w-6 h-6 bg-red-500 text-white rounded flex items-center justify-center hover:bg-red-600"
+                            title="O'chirish"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Yangi rasm qo'shish (5 ta limit) */}
+                {(form.images?.length || 0) < 5 ? (
+                  <ImageUpload
+                    key={form.images?.length || 0}
+                    value=""
+                    onChange={(img) => {
+                      if (!img) return;
+                      const next = [...(form.images || []), img].slice(0, 5);
+                      setForm({ ...form, images: next, image: next[0] });
+                    }}
+                  />
+                ) : (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+                    Maksimal 5 ta rasm qo'shildi. Yangisini qo'shish uchun avval bittasini o'chiring.
+                  </div>
+                )}
               </div>
 
               {/* Credit + Rating */}
@@ -438,44 +509,66 @@ export default function AdminProducts() {
                 </div>
               </div>
 
-              {/* Yorliqlar (badges) - faqat super admin uchun */}
+              {/* Ommabop toggle (faqat super admin — cheklovsiz qo'shish huquqi) */}
               {isSuperAdmin && (
-                <div className="border-t border-gray-100 pt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Yorliqlar
-                    <span className="ml-2 text-[10px] bg-accent-500 text-white px-1.5 py-0.5 rounded font-bold align-middle">SUPER</span>
+                <div className={`p-4 rounded-lg border ${
+                  form.isPopular ? 'bg-amber-50 border-amber-300' : 'bg-gray-50 border-gray-200'
+                }`}>
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!form.isPopular}
+                      onChange={(e) => setForm({ ...form, isPopular: e.target.checked })}
+                      className="mt-1 w-4 h-4 accent-amber-600"
+                    />
+                    <div className="flex-1">
+                      <div className="font-medium text-sm flex items-center gap-2">
+                        ⭐ Ommabop mahsulotlar ro'yxatiga qo'shish
+                      </div>
+                      <div className="text-xs text-gray-600 mt-0.5">
+                        Bosh sahifaning "Ommabop mahsulotlar" bo'limida ko'rinadi.
+                        Avtomatik tartibda reytingi 4 dan yuqori mahsulotlar ham ro'yxatga kiradi.
+                      </div>
+                    </div>
                   </label>
-                  <p className="text-xs text-gray-500 mb-3">
-                    Mahsulot kartasi rasmida ko'rsatiladigan yorliqlar (bir nechtasini tanlash mumkin)
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {PRODUCT_BADGES.map(badge => {
-                      const isSelected = (form.badges || []).includes(badge.id);
-                      return (
-                        <button
-                          key={badge.id}
-                          type="button"
-                          onClick={() => toggleBadge(badge.id)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border-2 transition-all ${
-                            isSelected
-                              ? `${badge.bgClass} ${badge.textClass} border-transparent shadow-md scale-105`
-                              : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300'
-                          }`}
-                        >
-                          <span>{badge.icon}</span>
-                          <span>{badge.label.uz}</span>
-                          {isSelected && <span className="text-xs">✓</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {(form.badges || []).length > 0 && (
-                    <p className="text-xs text-green-700 mt-2">
-                      ✓ Tanlangan: {form.badges.length} ta yorliq
-                    </p>
-                  )}
                 </div>
               )}
+
+              {/* Yorliqlar (badges) — har ikkala admin uchun */}
+              <div className="border-t border-gray-100 pt-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Yorliqlar
+                </label>
+                <p className="text-xs text-gray-500 mb-3">
+                  Mahsulot kartasida ko'rsatiladigan yorliqlar (bir nechtasini tanlash mumkin)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {PRODUCT_BADGES.map(badge => {
+                    const isSelected = (form.badges || []).includes(badge.id);
+                    return (
+                      <button
+                        key={badge.id}
+                        type="button"
+                        onClick={() => toggleBadge(badge.id)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border-2 transition-all ${
+                          isSelected
+                            ? `${badge.bgClass} ${badge.textClass} border-transparent shadow-md scale-105`
+                            : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <span>{badge.icon}</span>
+                        <span>{badge.label.uz}</span>
+                        {isSelected && <span className="text-xs">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {(form.badges || []).length > 0 && (
+                  <p className="text-xs text-green-700 mt-2">
+                    ✓ Tanlangan: {form.badges.length} ta yorliq
+                  </p>
+                )}
+              </div>
 
               {/* Submit buttons */}
               {formError && (

@@ -1,110 +1,185 @@
+import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Tag, X } from 'lucide-react';
+import { Tag, X, Search, Plus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAdminData } from '../../context/AdminDataContext';
-import { categories, formatPrice } from '../../data/products';
+import { formatPrice } from '../../data/products';
+import { resolveImage } from '../../api/client';
 
 export default function AdminSales() {
   const { isSuperAdmin } = useAuth();
   const { products, saleProducts, toggleSale } = useAdminData();
+  const [search, setSearch] = useState('');
+  const [busyId, setBusyId] = useState(null);
 
   if (!isSuperAdmin) return <Navigate to="/dashboard" replace />;
 
+  const handleToggle = async (id) => {
+    setBusyId(id);
+    try {
+      await toggleSale(id);
+    } catch (e) {
+      alert("Xato: " + (e.message || ''));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const otherProducts = products.filter(p =>
+    !p.onSale &&
+    (!search || (p.name?.uz || '').toLowerCase().includes(search.toLowerCase()))
+  );
+
   return (
-    <div>
-      <div className="mb-6">
+    <div className="space-y-6">
+      <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
+          <Tag className="w-6 h-6 text-orange-500" />
           Aksiyalar
-          <span className="text-[10px] bg-accent-500 text-white px-2 py-0.5 rounded font-bold">SUPER</span>
         </h1>
         <p className="text-sm text-gray-500 mt-0.5">
-          Mahsulotlarni aksiyaga qo'shing — ular bosh sahifada alohida ko'rsatiladi
+          Mahsulotlarni aksiyaga qo'shing — bosh sahifaning "Chegirmalar" bo'limida ko'rsatiladi
         </p>
       </div>
 
-      {/* Aktiv aksiyalar */}
-      <div className="card p-5 mb-6">
-        <h2 className="font-semibold mb-3 flex items-center gap-2">
-          <Tag className="w-4 h-4 text-orange-500" />
+      {/* Faol aksiyalar */}
+      <div>
+        <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3 flex items-center gap-2">
+          <span className="text-orange-500">🔥</span>
           Faol aksiyalar ({saleProducts.length})
         </h2>
+
         {saleProducts.length === 0 ? (
-          <p className="text-sm text-gray-500">Hozircha aksiyada mahsulot yo'q</p>
+          <div className="card p-8 text-center text-gray-500">
+            <Tag className="w-10 h-10 mx-auto mb-2 text-gray-300" />
+            <p className="text-sm">Hozircha aksiyada mahsulot yo'q</p>
+            <p className="text-xs text-gray-400 mt-0.5">
+              Pastdagi ro'yxatdan tanlab "Aksiyaga qo'shish" tugmasini bosing
+            </p>
+          </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {saleProducts.map(p => (
-              <div key={p.id} className="border border-orange-200 bg-orange-50 rounded-lg p-2 relative group">
-                <button
-                  onClick={() => toggleSale(p.id)}
-                  className="absolute top-1 right-1 w-6 h-6 bg-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md"
-                  title="Aksiyadan olish"
-                >
-                  <X className="w-3.5 h-3.5 text-red-600" />
-                </button>
-                <img src={p.image} alt="" className="w-full aspect-square object-cover rounded-md mb-2" onError={(e) => e.target.style.display = 'none'} />
-                <div className="text-xs font-medium truncate">{p.name.uz}</div>
-                <div className="text-xs text-orange-700 font-semibold">
-                  {formatPrice(p.price)} so'm
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+            {saleProducts.map(p => {
+              const discount = p.oldPrice ? Math.round((1 - p.price / p.oldPrice) * 100) : 0;
+              return (
+                <div key={p.id} className="card overflow-hidden flex flex-col group relative">
+                  <button
+                    onClick={() => handleToggle(p.id)}
+                    disabled={busyId === p.id}
+                    className="absolute top-2 right-2 z-10 w-8 h-8 bg-white text-red-600 rounded-full shadow-md hover:bg-red-50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
+                    title="Aksiyadan olib tashlash"
+                  >
+                    {busyId === p.id ? <span className="text-xs">...</span> : <X className="w-4 h-4" />}
+                  </button>
+
+                  <div className="aspect-square bg-gray-50 relative">
+                    {p.image && (
+                      <img src={resolveImage(p.image)} alt="" className="w-full h-full object-cover" onError={(e) => (e.target.style.display = 'none')} />
+                    )}
+                    {discount > 0 && (
+                      <div className="absolute top-2 left-2 bg-red-500 text-white text-[11px] font-bold px-2 py-1 rounded-md shadow-md">
+                        −{discount}%
+                      </div>
+                    )}
+                    <div className="absolute bottom-2 left-2 bg-orange-500 text-white text-[10px] font-bold px-2 py-1 rounded-md shadow-md flex items-center gap-1">
+                      🔥 AKSIYA
+                    </div>
+                  </div>
+                  <div className="p-3 flex flex-col flex-1">
+                    <div className="text-sm font-medium line-clamp-2 min-h-[40px] mb-2">
+                      {p.name?.uz}
+                    </div>
+                    <div className="mt-auto">
+                      <div className="text-base font-bold">{formatPrice(p.price)} so'm</div>
+                      {p.oldPrice && (
+                        <div className="text-xs text-gray-400 line-through">{formatPrice(p.oldPrice)} so'm</div>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => handleToggle(p.id)}
+                      disabled={busyId === p.id}
+                      className="mt-2 w-full px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      {busyId === p.id ? 'Olinmoqda...' : 'Aksiyadan olish'}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Hammasi - aksiyaga qo'shish */}
-      <div className="card overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100 bg-gray-50">
-          <h2 className="font-semibold">Barcha mahsulotlar</h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Aksiyaga qo'shish uchun "Aksiyaga" tugmasini bosing
-          </p>
+      {/* Aksiyaga qo'shish — qolgan mahsulotlar */}
+      <div>
+        <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
+          <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider flex items-center gap-2">
+            <Plus className="w-4 h-4" />
+            Aksiyaga qo'shish ({otherProducts.length})
+          </h2>
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Mahsulot nomi..."
+              className="pl-8 pr-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm w-full sm:w-64"
+            />
+          </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b border-gray-200">
-              <tr>
-                <th className="text-left px-4 py-3 font-semibold text-gray-700">Mahsulot</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-700 hidden md:table-cell">Kategoriya</th>
-                <th className="text-right px-4 py-3 font-semibold text-gray-700">Narx</th>
-                <th className="text-center px-4 py-3 font-semibold text-gray-700">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {products.map(p => (
-                <tr key={p.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-gray-100 rounded-md overflow-hidden flex-shrink-0">
-                        {p.image && <img src={p.image} alt="" className="w-full h-full object-cover" onError={(e) => e.target.style.display = 'none'} />}
-                      </div>
-                      <span className="font-medium truncate">{p.name.uz}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600 hidden md:table-cell">
-                    {categories.find(c => c.id === p.category)?.name.uz || '—'}
-                  </td>
-                  <td className="px-4 py-3 text-right font-semibold">
-                    {formatPrice(p.price)}
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <button
-                      onClick={() => toggleSale(p.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                        p.onSale
-                          ? 'bg-orange-100 text-orange-700 hover:bg-orange-200'
-                          : 'bg-gray-100 text-gray-600 hover:bg-primary-100 hover:text-primary-700'
-                      }`}
-                    >
-                      <Tag className="w-3 h-3" />
-                      {p.onSale ? '✓ Aksiyada' : "Aksiyaga qo'shish"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+
+        {otherProducts.length === 0 ? (
+          <div className="card p-8 text-center text-gray-500 text-sm">
+            {search ? "Topilmadi" : "Barcha mahsulotlar aksiyada"}
+          </div>
+        ) : (
+          <div className="card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 dark:bg-white/5 border-b border-gray-100">
+                  <tr>
+                    <th className="text-left px-4 py-3 font-medium text-gray-600">Mahsulot</th>
+                    <th className="text-right px-4 py-3 font-medium text-gray-600 hidden sm:table-cell">Narx</th>
+                    <th className="text-right px-4 py-3 font-medium text-gray-600">Eski narx</th>
+                    <th className="text-center px-4 py-3 font-medium text-gray-600">Amal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {otherProducts.map(p => (
+                    <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-white/5">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-gray-100 overflow-hidden flex-shrink-0">
+                            {p.image && <img src={resolveImage(p.image)} alt="" className="w-full h-full object-cover" />}
+                          </div>
+                          <span className="font-medium truncate max-w-[260px]">{p.name?.uz}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium hidden sm:table-cell">
+                        {formatPrice(p.price)} <span className="text-xs text-gray-400">so'm</span>
+                      </td>
+                      <td className="px-4 py-3 text-right text-gray-500">
+                        {p.oldPrice ? `${formatPrice(p.oldPrice)} so'm` : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <button
+                          onClick={() => handleToggle(p.id)}
+                          disabled={busyId === p.id}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-50 hover:bg-orange-100 text-orange-700 rounded-full text-xs font-medium transition-colors disabled:opacity-50"
+                        >
+                          <Tag className="w-3 h-3" />
+                          {busyId === p.id ? '...' : "Aksiyaga qo'shish"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -9,11 +9,6 @@ export const useAuth = () => {
   return ctx;
 };
 
-// Frontend "username" -> backend email mapping (faqat super admin)
-const USERNAME_TO_EMAIL = {
-  superadmin: 'superadmin@ssmart.uz',
-};
-
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -34,13 +29,12 @@ export const AuthProvider = ({ children }) => {
       .finally(() => setLoading(false));
   }, []);
 
-  const login = async (username, password) => {
-    const email = USERNAME_TO_EMAIL[username] || username;
+  const login = async (loginField, password) => {
     try {
-      const res = await authApi.login(email, password);
+      const res = await authApi.login(loginField, password);
       setToken(res.access_token);
       setUser(res.user);
-      return { success: true };
+      return { success: true, user: res.user };
     } catch (e) {
       return { success: false, error: e.message || "Login yoki parol noto'g'ri" };
     }
