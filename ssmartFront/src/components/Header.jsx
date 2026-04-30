@@ -150,8 +150,8 @@ export default function Header() {
 
           {/* Right actions */}
           <div className="flex items-center gap-1 sm:gap-2">
-            {/* Language */}
-            <div className="hidden sm:flex items-center bg-gray-100 rounded-lg p-1">
+            {/* Language — mobil va desktop ikkalasida ham ko'rinadi */}
+            <div className="flex items-center bg-gray-100 rounded-lg p-1">
               <button
                 onClick={() => changeLang('uz')}
                 className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
@@ -299,7 +299,7 @@ export default function Header() {
           <div className="container-custom py-4">
             <form onSubmit={handleSearch} className="mb-4">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <MIcon name="search" size={20} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -321,9 +321,15 @@ export default function Header() {
               <Link to="/profile" className="px-3 py-2.5 bg-gray-50 rounded-lg text-sm font-medium">
                 👤 {t('nav.profile')}
               </Link>
-              <a href="tel:+998987770727" className="px-3 py-2.5 bg-primary-50 text-primary-700 rounded-lg text-sm font-medium">
-                📞 +998 98 777 07 27
-              </a>
+              <Link to="/cart" className="px-3 py-2.5 bg-primary-50 text-primary-700 rounded-lg text-sm font-medium flex items-center gap-1.5">
+                <MIcon name="shopping_cart" size={16} />
+                <span>{t('nav.cart')}</span>
+                {cartCount > 0 && (
+                  <span className="ml-auto bg-primary-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[20px] text-center">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
             </div>
 
             {/* Categories */}
@@ -365,7 +371,7 @@ export default function Header() {
 
             {/* Language */}
             <div className="flex items-center gap-2 px-3 pt-3 border-t border-gray-100">
-              <Globe className="w-4 h-4 text-gray-500" />
+              <MIcon name="language" size={16} className="text-gray-500" />
               <button
                 onClick={() => changeLang('uz')}
                 className={`px-3 py-1.5 text-sm rounded-md ${

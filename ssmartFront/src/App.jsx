@@ -5,6 +5,7 @@ import { AdminDataProvider } from './context/AdminDataContext';
 import { AuthGateProvider } from './context/AuthGateContext';
 import Header from './components/Header';
 import Footer from './components/Footer';
+import MobileBottomNav from './components/MobileBottomNav';
 import HomePage from './pages/HomePage';
 import CatalogPage from './pages/CatalogPage';
 import ProductPage from './pages/ProductPage';
@@ -25,6 +26,7 @@ import AdminOrders from './pages/admin/AdminOrders';
 import AdminLowStock from './pages/admin/AdminLowStock';
 import AdminPopular from './pages/admin/AdminPopular';
 import AdminStores from './pages/admin/AdminStores';
+import AdminStaffStats from './pages/admin/AdminStaffStats';
 
 // Sayt qatlami (header + footer bilan)
 function PublicLayout({ children }) {
@@ -33,6 +35,7 @@ function PublicLayout({ children }) {
       <Header />
       <main className="flex-1">{children}</main>
       <Footer />
+      <MobileBottomNav />
     </div>
   );
 }
@@ -58,6 +61,7 @@ function App() {
                 <Route path="low-stock" element={<AdminLowStock />} />
                 <Route path="popular" element={<AdminPopular />} />
                 <Route path="stores" element={<AdminStores />} />
+                <Route path="my-stats" element={<AdminStaffStats />} />
               </Route>
 
               {/* Sayt routes — header/footer bilan */}

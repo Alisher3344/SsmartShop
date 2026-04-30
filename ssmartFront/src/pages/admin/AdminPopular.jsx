@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Star, X, Search, Plus } from 'lucide-react';
+import { Star, X, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useAdminData } from '../../context/AdminDataContext';
-import { formatPrice } from '../../data/products';
+import { categories, formatPrice } from '../../data/products';
 import { resolveImage } from '../../api/client';
 
 export default function AdminPopular() {
   const { isSuperAdmin } = useAuth();
-  const { products, popularProducts, togglePopular } = useAdminData();
+  const { products, stores, popularProducts, togglePopular } = useAdminData();
   const [search, setSearch] = useState('');
+  const [filterStore, setFilterStore] = useState('all');
+  const [filterCategory, setFilterCategory] = useState('all');
   const [busyId, setBusyId] = useState(null);
 
   if (!isSuperAdmin) return <Navigate to="/dashboard" replace />;
@@ -25,10 +27,21 @@ export default function AdminPopular() {
     }
   };
 
+  const matchStore = (p) => {
+    if (filterStore === 'all') return true;
+    const sid = p.storeId ?? p.store_id ?? null;
+    if (filterStore === 'none') return sid === null;
+    return sid === Number(filterStore);
+  };
+
   const otherProducts = products.filter(p =>
     !p.isPopular &&
+    matchStore(p) &&
+    (filterCategory === 'all' || p.category === filterCategory) &&
     (!search || (p.name?.uz || '').toLowerCase().includes(search.toLowerCase()))
   );
+
+  const storeName = (sid) => stores.find(s => s.id === sid)?.name || '—';
 
   return (
     <div className="space-y-6">
@@ -113,26 +126,52 @@ export default function AdminPopular() {
 
       {/* Qo'shish — qolganlar */}
       <div>
-        <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-          <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider flex items-center gap-2">
-            <Plus className="w-4 h-4" />
+        <div className="mb-3">
+          <h2 className="text-sm font-bold text-gray-700 uppercase tracking-wider flex items-center gap-2 mb-3">
             Ommabopga qo'shish ({otherProducts.length})
           </h2>
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Mahsulot nomi..."
-              className="pl-8 pr-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm w-full sm:w-64"
-            />
+
+          {/* Filterlar */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Mahsulot nomi..."
+                className="w-full pl-8 pr-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm"
+              />
+            </div>
+            <select
+              value={filterStore}
+              onChange={(e) => setFilterStore(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm"
+            >
+              <option value="all">Barcha magazinlar</option>
+              <option value="none">— Magazinsiz (default) —</option>
+              {stores.map(s => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+            <select
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm"
+            >
+              <option value="all">Barcha kategoriyalar</option>
+              {categories.map(c => (
+                <option key={c.id} value={c.id}>{c.name?.uz || c.name?.ru || c.id}</option>
+              ))}
+            </select>
           </div>
         </div>
 
         {otherProducts.length === 0 ? (
           <div className="card p-8 text-center text-gray-500 text-sm">
-            {search ? "Topilmadi" : "Barcha mahsulotlar ommabop ro'yxatda"}
+            {search || filterStore !== 'all' || filterCategory !== 'all'
+              ? "Filterga mos mahsulot topilmadi"
+              : "Barcha mahsulotlar ommabop ro'yxatda"}
           </div>
         ) : (
           <div className="card overflow-hidden">
@@ -141,6 +180,7 @@ export default function AdminPopular() {
                 <thead className="bg-gray-50 dark:bg-white/5 border-b border-gray-100">
                   <tr>
                     <th className="text-left px-4 py-3 font-medium text-gray-600">Mahsulot</th>
+                    <th className="text-left px-4 py-3 font-medium text-gray-600 hidden md:table-cell">Magazin</th>
                     <th className="text-right px-4 py-3 font-medium text-gray-600 hidden sm:table-cell">Reyting</th>
                     <th className="text-right px-4 py-3 font-medium text-gray-600">Narx</th>
                     <th className="text-center px-4 py-3 font-medium text-gray-600">Amal</th>
@@ -156,6 +196,11 @@ export default function AdminPopular() {
                           </div>
                           <span className="font-medium truncate max-w-[260px]">{p.name?.uz}</span>
                         </div>
+                      </td>
+                      <td className="px-4 py-3 text-gray-600 hidden md:table-cell">
+                        {(p.storeId ?? p.store_id)
+                          ? <span className="text-xs px-2 py-0.5 bg-primary-50 text-primary-700 rounded">{storeName(p.storeId ?? p.store_id)}</span>
+                          : <span className="text-xs text-gray-400">— default —</span>}
                       </td>
                       <td className="px-4 py-3 text-right hidden sm:table-cell">
                         {p.reviewsCount > 0 ? (

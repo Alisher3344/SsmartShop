@@ -97,8 +97,13 @@ export default function AdminProducts() {
       creditMonths: Number(form.creditMonths) || 12,
       onSale: form.onSale || false,
     };
-    // Super va sotuv admin "default" (magazinga bog'lanmagan) mahsulot qo'shadi.
-    // Staff uchun backend avto-belgilaydi (uning store_id'si).
+    // Super admin magazin tanlagan bo'lsa — yuboramiz (NULL ham mumkin)
+    // Sotuv admin (admin) — magazinga bog'lanmagan default
+    // Staff uchun backend avto-belgilaydi (uning store_id'si)
+    if (isSuperAdmin) {
+      const sid = form.storeId ?? form.store_id ?? null;
+      productData.storeId = sid;
+    }
 
     setSubmitting(true);
     try {
@@ -418,6 +423,31 @@ export default function AdminProducts() {
                   />
                 </div>
               </div>
+
+              {/* Magazin biriktirish (faqat super admin) */}
+              {isSuperAdmin && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    Magazin
+                    <span className="text-xs text-gray-500 font-normal ml-2">
+                      (orphan mahsulotni qayta biriktirish uchun)
+                    </span>
+                  </label>
+                  <select
+                    value={form.storeId ?? form.store_id ?? ''}
+                    onChange={(e) => {
+                      const v = e.target.value === '' ? null : Number(e.target.value);
+                      setForm({ ...form, storeId: v, store_id: v });
+                    }}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm"
+                  >
+                    <option value="">— Magazin yo'q (default) —</option>
+                    {stores.map(s => (
+                      <option key={s.id} value={s.id}>{s.name}{!s.active && ' (yopiq)'}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Mahsulot rasmlari (max 5 ta) */}
               <div>

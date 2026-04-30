@@ -103,9 +103,12 @@ async def update_product(
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
     _ensure_store_access(user, product.store_id)
-    # Staff store_id ni o'zgartira olmaydi
+    # Staff store_id ni o'zgartira olmaydi — service None'ni skip qiladi
     if user.role == "staff":
-        data.store_id = None  # update'da skip qilinadi (None bo'lsa)
+        data.store_id = None
+    # Sotuv admin (admin) ham store_id'ni o'zgartira olmaydi (faqat default mahsulotlarga ruxsat)
+    elif user.role == "admin":
+        data.store_id = None
     return await product_service.update_product(db, product, data)
 
 

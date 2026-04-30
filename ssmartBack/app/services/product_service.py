@@ -30,10 +30,6 @@ def attach_stats(product: Product, stats: dict[int, tuple[int, float]]) -> Produ
     return product
 
 
-def _to_dict(payload) -> dict:
-    return payload.model_dump(exclude_unset=True, by_alias=False)
-
-
 async def list_products(db: AsyncSession, store_id: int | None = None) -> list[Product]:
     q = select(Product).order_by(Product.id.desc())
     if store_id is not None:
@@ -65,11 +61,17 @@ async def create_product(db: AsyncSession, data: ProductCreate) -> Product:
 
 
 async def update_product(db: AsyncSession, product: Product, data: ProductUpdate) -> Product:
-    payload = _to_dict(data)
+    # Faqat aniq yuborilgan field'larni olamiz (exclude_unset)
+    sent_fields = data.model_fields_set
+    payload = data.model_dump(exclude_unset=True, by_alias=False)
     if "name" in payload and data.name is not None:
         payload["name"] = data.name.model_dump()
     if "description" in payload and data.description is not None:
         payload["description"] = data.description.model_dump()
+    # store_id: agar field klient tomondan yuborilmagan bo'lsa — o'tkazib yuboramiz.
+    # Yuborilgan bo'lsa (None ham) — qabul qilamiz (super admin orphan biriktirishi uchun).
+    if "store_id" not in sent_fields and "storeId" not in sent_fields:
+        payload.pop("store_id", None)
     for k, v in payload.items():
         setattr(product, k, v)
     await db.commit()

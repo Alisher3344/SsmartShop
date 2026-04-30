@@ -45,6 +45,20 @@ async function request(path, { method = 'GET', body, headers = {}, isForm = fals
   const payload = contentType.includes('application/json') ? await res.json() : await res.text();
 
   if (!res.ok) {
+    // 401 — token yaroqsiz/eskirgan: tozalaymiz va event yuboramiz
+    if (res.status === 401) {
+      if (auth === 'user') {
+        try {
+          localStorage.removeItem('ssmart_user_token');
+          localStorage.removeItem('ssmart_user');
+          window.dispatchEvent(new Event('ssmart-user-changed'));
+        } catch { /* skip */ }
+      } else {
+        try {
+          sessionStorage.removeItem('ssmart_admin_token');
+        } catch { /* skip */ }
+      }
+    }
     const message = extractErrorMessage(payload, res.statusText);
     throw new ApiError(message, res.status, payload);
   }

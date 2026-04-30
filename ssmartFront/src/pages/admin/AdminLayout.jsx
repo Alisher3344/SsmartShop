@@ -34,6 +34,8 @@ function AdminLayoutInner() {
     { to: '/dashboard/low-stock', label: 'Kam qolgan', icon: AlertTriangle, roles: ['admin', 'staff'] },
     { to: '/dashboard/banners', label: 'Reklama bannerlar', icon: ImageIcon, roles: ['superadmin'] },
     { to: '/dashboard/orders', label: 'Buyurtmalar', icon: ClipboardList, roles: ['admin', 'staff'] },
+    // Faqat staff (magazin admin) — o'z magazinining statistikasi
+    { to: '/dashboard/my-stats', label: 'Statistika', icon: BarChart3, roles: ['staff'] },
     // Faqat superadmin
     { to: '/dashboard/sales', label: 'Aksiyalar', icon: Tag, roles: ['superadmin'] },
     { to: '/dashboard/popular', label: 'Ommabop', icon: Star, roles: ['superadmin'] },
