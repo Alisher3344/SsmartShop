@@ -10,10 +10,8 @@ import {
   KeyRound,
   User as UserIcon,
   ShieldCheck,
-  Store as StoreIcon,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { useAdminData } from "../../context/AdminDataContext";
 import { salesAdminsApi } from "../../api/client";
 
 const formatPhone = (raw) => {
@@ -200,13 +198,11 @@ export default function AdminSalesAdmins() {
 
 function SalesAdminForm({ admin, onCancel, onSaved }) {
   const isEdit = !!admin?.id;
-  const { stores } = useAdminData();
   const [form, setForm] = useState({
     full_name: admin?.full_name || "",
     username: admin?.username || "",
     password: "",
     phone: admin?.phone ? formatPhone(admin.phone) : "",
-    store_id: admin?.storeId ?? admin?.store_id ?? "",
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -216,10 +212,6 @@ function SalesAdminForm({ admin, onCancel, onSaved }) {
     setError("");
     if (form.password && form.password.length < 6) {
       setError("Parol kamida 6 ta belgi bo'lishi kerak");
-      return;
-    }
-    if (!form.store_id) {
-      setError("Magazinni tanlang");
       return;
     }
     const phoneDigits = phoneToDigits(form.phone);
@@ -235,9 +227,6 @@ function SalesAdminForm({ admin, onCancel, onSaved }) {
         if (form.password) updates.password = form.password;
         const newPhone = phoneDigits.length === 9 ? "+998" + phoneDigits : "";
         if (newPhone !== (admin.phone || "")) updates.phone = newPhone || null;
-        const newStore = Number(form.store_id);
-        if (newStore !== (admin.storeId ?? admin.store_id))
-          updates.store_id = newStore;
         await salesAdminsApi.update(admin.id, updates);
       } else {
         await salesAdminsApi.create({
@@ -245,7 +234,6 @@ function SalesAdminForm({ admin, onCancel, onSaved }) {
           username: form.username.trim().toLowerCase(),
           password: form.password,
           phone: phoneDigits.length === 9 ? "+998" + phoneDigits : null,
-          store_id: Number(form.store_id),
         });
       }
       onSaved();
@@ -258,29 +246,6 @@ function SalesAdminForm({ admin, onCancel, onSaved }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <div>
-        {/* <label className="block text-sm font-medium text-gray-700 mb-1.5">
-          <StoreIcon className="w-3.5 h-3.5 inline mr-1" />
-          Magazin *
-        </label> */}
-        {/* <select
-          required
-          value={form.store_id}
-          onChange={(e) => setForm({ ...form, store_id: e.target.value })}
-          className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary-500 text-sm"
-        >
-          <option value="">— Magazin tanlang —</option>
-          {stores.map(s => (
-            <option key={s.id} value={s.id}>{s.name}{!s.active && ' (yopiq)'}</option>
-          ))}
-        </select> */}
-        {stores.length === 0 && (
-          <p className="text-[10px] text-amber-700 mt-0.5">
-            Avval magazin yarating: /dashboard/stores
-          </p>
-        )}
-      </div>
-
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1.5">
           Ism Familiya *
